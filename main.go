@@ -21,6 +21,8 @@ var icon []byte
 
 var version = "0.0.0"
 
+const applicationID = "com.cattail.Cattail"
+
 func main() {
 	tailSvc := services.TailScaleService()
 	sysSvc := services.System()
@@ -51,8 +53,8 @@ func main() {
 			application.NewService(tailSvc),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:      "db1301ad-7f4f-4814-a513-f068c93a617b",
-			EncryptionKey: sha256.Sum256([]byte("db1301ad-7f4f-4814-a513-f068c93a617b")),
+			UniqueID:      applicationID,
+			EncryptionKey: sha256.Sum256([]byte(applicationID)),
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
 				services.HandleSecondInstance(tailSvc, data)
 			},
@@ -61,7 +63,7 @@ func main() {
 		Linux: application.LinuxOptions{
 			DisableQuitOnLastWindowClosed: true,
 			ProgramName:                   "Cattail",
-			ApplicationID:                 "com.cattail.Cattail",
+			ApplicationID:                 applicationID,
 		},
 	})
 
