@@ -103,6 +103,20 @@ const onToggleAcceptRoutes = async (checked) => {
   selected_peer.value.accept_routes = checked;
 }
 
+const changingDNS = ref(false)
+
+const onToggleAcceptDNS = async (checked) => {
+  changingDNS.value = true
+  try {
+    await tailScaleStore.acceptDNS(checked)
+    selected_peer.value.accept_dns = checked
+  } catch (e) {
+    message.error('Failed to update DNS preference: ' + e)
+  } finally {
+    changingDNS.value = false
+  }
+}
+
 const onToggleRunSSH = async (checked) => {
   await tailScaleStore.runSSH(checked);
   selected_peer.value.run_ssh = checked;
@@ -392,6 +406,15 @@ const saveControlURL = async () => {
                   </template>
                   <n-thing style="text-align: right;">
                     <n-switch size="large" @update:value="onToggleAcceptRoutes" :value="selected_peer.accept_routes" />
+                  </n-thing>
+                </n-list-item>
+                <n-list-item v-if="selected_peer.dns_name === tailScaleStore.self.dns_name">
+                  <template #prefix>
+                    <n-tag>Accept DNS</n-tag>
+                  </template>
+                  <n-thing style="text-align: right;">
+                    <n-switch size="large" :loading="changingDNS" :disabled="changingDNS"
+                      @update:value="onToggleAcceptDNS" :value="selected_peer.accept_dns" />
                   </n-thing>
                 </n-list-item>
                 <n-list-item v-if="selected_peer.dns_name === tailScaleStore.self.dns_name">

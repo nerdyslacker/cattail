@@ -17,6 +17,7 @@ import {
     AdvertiseRoutes,
     AllowLANAccess,
     AcceptRoutes,
+    AcceptDNS,
     RunSSH,
     SetControlURL,
     ConnectTailscaleSSH,
@@ -102,7 +103,10 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         },
         async acceptRoutes(accept) {
             await AcceptRoutes(accept)
-        },        
+        },
+        async acceptDNS(accept) {
+            await AcceptDNS(accept)
+        },
         async runSSH(run) {
             await RunSSH(run)
         },

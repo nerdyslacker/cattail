@@ -479,6 +479,30 @@ func (tailSvc *tailScaleService) AcceptRoutes(accept bool) error {
 	return nil
 }
 
+func acceptDNSPrefs(accept bool) *ipn.MaskedPrefs {
+	return &ipn.MaskedPrefs{
+		Prefs: ipn.Prefs{
+			CorpDNS: accept,
+		},
+		CorpDNSSet: true,
+	}
+}
+
+func (tailSvc *tailScaleService) AcceptDNS(accept bool) error {
+	_, err := tailSvc.client.EditPrefs(tailSvc.ctx, acceptDNSPrefs(accept))
+	if err != nil {
+		return fmt.Errorf("edit DNS preference: %w", err)
+	}
+
+	if accept {
+		Notify("Tailscale DNS acceptance is enabled.")
+	} else {
+		Notify("Tailscale DNS acceptance is disabled.")
+	}
+
+	return nil
+}
+
 func (tailSvc *tailScaleService) RunSSH(run bool) error {
 	prefs := ipn.Prefs{
 		RunSSH: run,
@@ -570,6 +594,7 @@ func (tailSvc *tailScaleService) Self() (types.Peer, error) {
 	peer.ExitNodeOption = curPrefs.AdvertisesExitNode()
 	peer.AllowLANAccess = curPrefs.ExitNodeAllowLANAccess
 	peer.AcceptRoutes = curPrefs.RouteAll
+	peer.AcceptDNS = curPrefs.CorpDNS
 	peer.RunSSH = curPrefs.RunSSH
 
 	return peer, nil

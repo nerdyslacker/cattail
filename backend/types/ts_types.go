@@ -17,6 +17,7 @@ type Peer struct {
 	ExitNodeOption   bool       `json:"exit_node_option"`
 	AllowLANAccess   bool       `json:"allow_lan_access"`
 	AcceptRoutes     bool       `json:"accept_routes"`
+	AcceptDNS        bool       `json:"accept_dns"`
 	RunSSH           bool       `json:"run_ssh"`
 	Online           bool       `json:"online"`
 	OS               string     `json:"os"`

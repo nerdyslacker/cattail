@@ -11,6 +11,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as types$0 from "../types/models.js";
 
 /**
+ * @param {boolean} accept
+ * @returns {$CancellablePromise<void>}
+ */
+export function AcceptDNS(accept) {
+    return $Call.ByID(996510597, accept);
+}
+
+/**
  * @param {string} filename
  * @returns {$CancellablePromise<void>}
  */

@@ -177,6 +177,13 @@ export class Peer {
              */
             this["accept_routes"] = false;
         }
+        if (!("accept_dns" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["accept_dns"] = false;
+        }
         if (!("run_ssh" in $$source)) {
             /**
              * @member
@@ -287,26 +294,26 @@ export class Peer {
      * @returns {Peer}
      */
     static createFrom($$source = {}) {
-        const $$createField10_0 = $$createType2;
         const $$createField11_0 = $$createType2;
         const $$createField12_0 = $$createType2;
         const $$createField13_0 = $$createType2;
         const $$createField14_0 = $$createType2;
+        const $$createField15_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("addrs" in $$parsedSource) {
-            $$parsedSource["addrs"] = $$createField10_0($$parsedSource["addrs"]);
+            $$parsedSource["addrs"] = $$createField11_0($$parsedSource["addrs"]);
         }
         if ("routes" in $$parsedSource) {
-            $$parsedSource["routes"] = $$createField11_0($$parsedSource["routes"]);
+            $$parsedSource["routes"] = $$createField12_0($$parsedSource["routes"]);
         }
         if ("advertised_routes" in $$parsedSource) {
-            $$parsedSource["advertised_routes"] = $$createField12_0($$parsedSource["advertised_routes"]);
+            $$parsedSource["advertised_routes"] = $$createField13_0($$parsedSource["advertised_routes"]);
         }
         if ("allowed_ips" in $$parsedSource) {
-            $$parsedSource["allowed_ips"] = $$createField13_0($$parsedSource["allowed_ips"]);
+            $$parsedSource["allowed_ips"] = $$createField14_0($$parsedSource["allowed_ips"]);
         }
         if ("ips" in $$parsedSource) {
-            $$parsedSource["ips"] = $$createField14_0($$parsedSource["ips"]);
+            $$parsedSource["ips"] = $$createField15_0($$parsedSource["ips"]);
         }
         return new Peer(/** @type {Partial<Peer>} */($$parsedSource));
     }
