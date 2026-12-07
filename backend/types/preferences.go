@@ -3,12 +3,12 @@ package types
 import "cattail/backend/consts"
 
 type Preferences struct {
-	Behavior       PreferencesBehavior        `json:"behavior" yaml:"behavior"`
-	General        PreferencesGeneral         `json:"general" yaml:"general"`
-	Editor         PreferencesEditor          `json:"editor" yaml:"editor"`
-	Cli            PreferencesCli             `json:"cli" yaml:"cli"`
-	Decoder        []PreferencesDecoder       `json:"decoder" yaml:"decoder,omitempty"`
-	SshCredentials map[string]SSHCredential   `json:"sshCredentials" yaml:"ssh_credentials,omitempty"`
+	Behavior       PreferencesBehavior      `json:"behavior" yaml:"behavior"`
+	General        PreferencesGeneral       `json:"general" yaml:"general"`
+	Editor         PreferencesEditor        `json:"editor" yaml:"editor"`
+	Cli            PreferencesCli           `json:"cli" yaml:"cli"`
+	Decoder        []PreferencesDecoder     `json:"decoder" yaml:"decoder,omitempty"`
+	SshCredentials map[string]SSHCredential `json:"sshCredentials" yaml:"ssh_credentials,omitempty"`
 }
 
 type SSHCredential struct {
@@ -27,6 +27,7 @@ func NewPreferences() Preferences {
 		},
 		General: PreferencesGeneral{
 			Theme:        "auto",
+			ThemePreset:  "default",
 			Language:     "auto",
 			FontSize:     consts.DEFAULT_FONT_SIZE,
 			ScanSize:     consts.DEFAULT_SCAN_SIZE,
@@ -55,10 +56,12 @@ type PreferencesBehavior struct {
 	WindowMaximised bool `json:"windowMaximised" yaml:"window_maximised"`
 	WindowPosX      int  `json:"windowPosX" yaml:"window_pos_x"`
 	WindowPosY      int  `json:"windowPosY" yaml:"window_pos_y"`
+	NativeTitlebar  bool `json:"nativeTitlebar" yaml:"native_titlebar"`
 }
 
 type PreferencesGeneral struct {
 	Theme           string   `json:"theme" yaml:"theme"`
+	ThemePreset     string   `json:"themePreset" yaml:"theme_preset"`
 	Language        string   `json:"language" yaml:"language"`
 	Font            string   `json:"font" yaml:"font,omitempty"`
 	FontFamily      []string `json:"fontFamily" yaml:"font_family,omitempty"`

@@ -50,6 +50,9 @@ func (p *PreferencesStorage) GetPreferences() (ret types.Preferences) {
 	if ret.General.ScanSize <= 0 {
 		ret.General.ScanSize = consts.DEFAULT_SCAN_SIZE
 	}
+	if ret.General.ThemePreset == "" {
+		ret.General.ThemePreset = "default"
+	}
 	ret.Behavior.AsideWidth = max(ret.Behavior.AsideWidth, consts.DEFAULT_ASIDE_WIDTH)
 	ret.Behavior.WindowWidth = max(ret.Behavior.WindowWidth, consts.MIN_WINDOW_WIDTH)
 	ret.Behavior.WindowHeight = max(ret.Behavior.WindowHeight, consts.MIN_WINDOW_HEIGHT)

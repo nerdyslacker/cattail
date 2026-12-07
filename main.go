@@ -26,7 +26,7 @@ func main() {
 	sysSvc := services.System()
 	prefSvc := services.Preferences()
 	prefSvc.SetAppVersion(version)
-	width, height, maximised := prefSvc.GetWindowSize()
+	width, height, maximised, nativeTitlebar := prefSvc.GetWindowSize()
 	startState := application.WindowStateNormal
 	if maximised {
 		startState = application.WindowStateMaximised
@@ -34,6 +34,10 @@ func main() {
 
 	if runtime.GOOS == "linux" {
 		_ = os.Setenv("GDK_BACKEND", "x11")
+	}
+	macTitleBar := application.MacTitleBarHiddenInset
+	if nativeTitlebar {
+		macTitleBar = application.MacTitleBarDefault
 	}
 
 	app := application.New(application.Options{
@@ -68,7 +72,7 @@ func main() {
 		MinWidth:         consts.DEFAULT_WINDOW_WIDTH,
 		MinHeight:        consts.DEFAULT_WINDOW_HEIGHT,
 		StartState:       startState,
-		Frameless:        runtime.GOOS != "darwin",
+		Frameless:        !nativeTitlebar && runtime.GOOS != "darwin",
 		Hidden:           true,
 		BackgroundType:   application.BackgroundTypeTranslucent,
 		BackgroundColour: application.NewRGBA(27, 38, 54, 0),
@@ -80,10 +84,10 @@ func main() {
 			application.PermissionClipboardRead: application.PermissionDeny,
 		},
 		Mac: application.MacWindow{
-			TitleBar: application.MacTitleBarHiddenInset,
+			TitleBar: macTitleBar,
 			Backdrop: application.MacBackdropTranslucent,
 		},
-		Windows: application.WindowsWindow{DisableFramelessWindowDecorations: true},
+		Windows: application.WindowsWindow{DisableFramelessWindowDecorations: false},
 		Linux: application.LinuxWindow{
 			Icon:                icon,
 			WebviewGpuPolicy:    application.WebviewGpuPolicyOnDemand,

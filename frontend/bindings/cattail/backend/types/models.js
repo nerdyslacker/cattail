@@ -454,6 +454,13 @@ export class PreferencesBehavior {
              */
             this["windowPosY"] = 0;
         }
+        if (!("nativeTitlebar" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["nativeTitlebar"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -680,6 +687,13 @@ export class PreferencesGeneral {
              */
             this["theme"] = "";
         }
+        if (!("themePreset" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["themePreset"] = "";
+        }
         if (!("language" in $$source)) {
             /**
              * @member
@@ -760,10 +774,10 @@ export class PreferencesGeneral {
      * @returns {PreferencesGeneral}
      */
     static createFrom($$source = {}) {
-        const $$createField3_0 = $$createType2;
+        const $$createField4_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
-            $$parsedSource["fontFamily"] = $$createField3_0($$parsedSource["fontFamily"]);
+            $$parsedSource["fontFamily"] = $$createField4_0($$parsedSource["fontFamily"]);
         }
         return new PreferencesGeneral(/** @type {Partial<PreferencesGeneral>} */($$parsedSource));
     }

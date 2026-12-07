@@ -29,9 +29,11 @@ const usePreferencesStore = defineStore('preferences', {
             windowWidth: 0,
             windowHeight: 0,
             windowMaximised: false,
+            nativeTitlebar: false,
         },
         general: {
             theme: 'auto',
+            themePreset: 'default',
             language: 'auto',
             font: '',
             fontFamily: [],
@@ -117,6 +119,17 @@ const usePreferencesStore = defineStore('preferences', {
                 return th === 'dark'
             } else {
                 return osTheme.value === 'dark'
+            }
+        },
+
+        generalFont() {
+            const font = get(this.general, 'font', '').trim()
+            const fontSize = Math.min(24, Math.max(10, get(this.general, 'fontSize', 14)))
+            return {
+                fontFamily: font
+                    ? `${JSON.stringify(font)}, v-sans, system-ui, sans-serif`
+                    : 'v-sans, system-ui, sans-serif',
+                fontSize: `${fontSize}px`,
             }
         },
 

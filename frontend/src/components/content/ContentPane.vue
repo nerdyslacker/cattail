@@ -1,13 +1,16 @@
 <script setup>
-import { h, computed, ref, reactive, watch } from 'vue'
+import { h, computed, onBeforeUnmount, ref, reactive, watch } from 'vue'
 import { useThemeVars, NButton, useMessage } from 'naive-ui'
 const themeVars = useThemeVars()
 const message = useMessage()
 import useTailScaleStore from '../../stores/tailscale.js'
-import { CopyRegular, Plus, TrashAlt, Terminal, Times } from '@vicons/fa'
+import { Cog, CopyRegular, Plus, TrashAlt, Terminal, Times } from '@vicons/fa'
 const tailScaleStore = useTailScaleStore()
 import SSHCredentialsDialog from './SSHCredentialsDialog.vue'
 import SSHTerminal from './SSHTerminal.vue'
+import IconButton from '@/components/common/IconButton.vue'
+
+const emit = defineEmits(['open-settings'])
 
 const accountOptions = computed(() => tailScaleStore.otherAccounts.map(acc => {
   return {
@@ -73,6 +76,20 @@ const data = ref(files)
 const dataTableInstRef = ref(null)
  
 const selected_peer = computed(() => tailScaleStore.selectedPeer)
+const detailsCard = ref(null)
+const detailsColumns = ref(2)
+let detailsObserver
+
+watch(detailsCard, card => {
+  detailsObserver?.disconnect()
+  if (!card) return
+  detailsObserver = new ResizeObserver(([entry]) => {
+    detailsColumns.value = entry.contentRect.width < 640 ? 1 : 2
+  })
+  detailsObserver.observe(card.$el || card)
+})
+
+onBeforeUnmount(() => detailsObserver?.disconnect())
 
 const formatTimestamp = value => {
   const date = new Date(value)
@@ -194,21 +211,6 @@ const handleTabClose = (tabName) => {
   }
 }
 
-const controlURL = ref('')
-const savingURL = ref(false)
-
-const saveControlURL = async () => {
-  savingURL.value = true
-  try {
-    await tailScaleStore.setControlURL(controlURL.value.trim())
-    message.success('Control URL saved successfully')
-  } catch (e) {
-    message.error('Failed to save control URL: ' + e)
-  } finally {
-    savingURL.value = false
-  }
-}
-
 </script>
 
 <template>
@@ -218,144 +220,66 @@ const saveControlURL = async () => {
       <n-tab-pane name="general" tab="General">
         <n-scrollbar>
           <n-space v-if="selected_peer != null" vertical style="padding: 0 10px 25px 10px;">
-            <n-card title="Information" size="small">
-              <n-list hoverable>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Hostname </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button @click="tailScaleStore.copyClipboard(selected_peer.name)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
+            <n-card ref="detailsCard" title="Information" size="small">
+              <n-descriptions class="peer-details" :column="detailsColumns" label-placement="left" bordered size="small">
+                <n-descriptions-item label="Hostname">
+                  <div class="detail-value">
+                    <n-ellipsis>{{ selected_peer.name }}</n-ellipsis>
+                    <n-button text aria-label="Copy hostname" @click="tailScaleStore.copyClipboard(selected_peer.name)">
+                      <n-icon :component="CopyRegular" size="14" />
                     </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ selected_peer.name }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>DNS name </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button @click="tailScaleStore.copyClipboard(selected_peer.dns_name)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item label="OS">
+                  <div class="detail-value">{{ selected_peer.os }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Created">
+                  <div class="detail-value">{{ formatTimestamp(selected_peer.created_at) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Last seen">
+                  <div class="detail-value">
+                    {{ selected_peer.dns_name === tailScaleStore.self.dns_name || selected_peer.online
+                      ? 'now'
+                      : formatTimestamp(selected_peer.last_seen) }}
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Last update">
+                  <div class="detail-value">{{ formatTimestamp(selected_peer.last_write) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Last handshake">
+                  <div class="detail-value">{{ formatTimestamp(selected_peer.last_handshake) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Received">
+                  <div class="detail-value">{{ formatBytes(selected_peer.rx_bytes) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Sent">
+                  <div class="detail-value">{{ formatBytes(selected_peer.tx_bytes) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="DNS name" :span="detailsColumns">
+                  <div class="detail-value">
+                    <n-ellipsis>{{ selected_peer.dns_name }}</n-ellipsis>
+                    <n-button text aria-label="Copy DNS name" @click="tailScaleStore.copyClipboard(selected_peer.dns_name)">
+                      <n-icon :component="CopyRegular" size="14" />
                     </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ selected_peer.dns_name }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Tailscale ID </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button @click="tailScaleStore.copyClipboard(selected_peer.id)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Tailscale ID" :span="detailsColumns">
+                  <div class="detail-value">
+                    <n-ellipsis>{{ selected_peer.id }}</n-ellipsis>
+                    <n-button text aria-label="Copy Tailscale ID" @click="tailScaleStore.copyClipboard(selected_peer.id)">
+                      <n-icon :component="CopyRegular" size="14" />
                     </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ selected_peer.id }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Created </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button style="visibility: hidden;" @click="tailScaleStore.copyClipboard(selected_peer.created_at)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Addresses" :span="detailsColumns">
+                  <n-flex class="address-list" :size="6" justify="end">
+                    <n-button v-for="ip in selected_peer.ips" :key="ip" size="tiny"
+                      @click="tailScaleStore.copyClipboard(ip)">
+                      {{ ip }}
                     </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ formatTimestamp(selected_peer.created_at) }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Last seen </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button style="visibility: hidden;" @click="tailScaleStore.copyClipboard(selected_peer.last_seen)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
-                    </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ selected_peer.dns_name === tailScaleStore.self.dns_name || selected_peer.online ? "now" :
-            formatTimestamp(selected_peer.last_seen) }}
-                  </n-thing>
-                </n-list-item>                
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Last update </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button style="visibility: hidden;" @click="tailScaleStore.copyClipboard(selected_peer.last_write)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
-                    </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ formatTimestamp(selected_peer.last_write) }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Last handshake </n-tag>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ formatTimestamp(selected_peer.last_handshake) }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Received </n-tag>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ formatBytes(selected_peer.rx_bytes) }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Sent </n-tag>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ formatBytes(selected_peer.tx_bytes) }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>OS </n-tag>
-                  </template>
-                  <template #suffix>
-                    <n-button style="visibility: hidden;" @click="tailScaleStore.copyClipboard(selected_peer.os)">
-                      <n-icon :component="CopyRegular" size="16" :depth="1" />
-                    </n-button>
-                  </template>
-                  <n-thing style="text-align: right;">
-                    {{ selected_peer.os }}
-                  </n-thing>
-                </n-list-item>
-                <n-list-item>
-                  <template #prefix>
-                    <n-tag>Addresses </n-tag>
-                  </template>
-                  <n-thing>
-                    <n-flex>
-                      <div v-for="ip in selected_peer.ips">
-                        <n-tooltip trigger="hover" placement="bottom" :show-arrow="false">
-                          <template #trigger>
-                            <n-button @click="tailScaleStore.copyClipboard(ip)">
-                              {{ ip }}
-                            </n-button>
-                          </template>
-                          Click to copy
-                        </n-tooltip>
-                      </div>
-                    </n-flex>
-                  </n-thing>
-                </n-list-item>
-              </n-list>
+                  </n-flex>
+                </n-descriptions-item>
+              </n-descriptions>
               <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
                 <n-divider></n-divider>
                 <n-flex justify="center">
@@ -511,27 +435,8 @@ const saveControlURL = async () => {
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="settings" tab="Settings">
-        <n-scrollbar>
-          <n-space vertical style="padding: 10px;">
-            <n-card title="Control URL" size="small">
-              <n-space vertical>
-                <n-input
-                  v-model:value="controlURL"
-                  type="text"
-                  placeholder="https://headscale.example.com"
-                  clearable
-                />
-                <n-button type="primary" @click="saveControlURL" :loading="savingURL">
-                  Save
-                </n-button>
-              </n-space>
-            </n-card>
-          </n-space>
-        </n-scrollbar>
-      </n-tab-pane>      
       <template #suffix>
-        <div style="padding-right: 10px;">
+        <n-flex :size="6" align="center" :wrap="false" style="padding-right: 10px;">
           <n-dropdown trigger="click" :options="accountOptions" @select="handleAccountSelect">
             <n-tooltip trigger="hover" placement="bottom" :show-arrow="false">
               <template #trigger>
@@ -540,7 +445,8 @@ const saveControlURL = async () => {
               Click to switch accounts
             </n-tooltip>
           </n-dropdown>
-        </div>
+          <icon-button :icon="Cog" tooltip="Settings" :size="17" @click="emit('open-settings')" />
+        </n-flex>
       </template>
     </n-tabs>
     <SSHCredentialsDialog
@@ -573,6 +479,28 @@ const saveControlURL = async () => {
   :deep(.n-tab-pane) {
     height: 100%;
   }
+}
+
+.peer-details {
+  :deep(.n-descriptions-table-header) {
+    width: 7.5rem;
+  }
+}
+
+.detail-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address-list {
+  width: 100%;
 }
 </style>
 

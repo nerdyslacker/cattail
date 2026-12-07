@@ -53,7 +53,7 @@ export function GetWindowPosition() {
 }
 
 /**
- * @returns {$CancellablePromise<[number, number, boolean]>}
+ * @returns {$CancellablePromise<[number, number, boolean, boolean]>}
  */
 export function GetWindowSize() {
     return $Call.ByID(1827535281);

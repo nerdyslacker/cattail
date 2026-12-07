@@ -98,9 +98,10 @@ func (p *preferencesService) SaveWindowSize(width, height int, maximised bool) {
 	}
 }
 
-func (p *preferencesService) GetWindowSize() (width, height int, maximised bool) {
+func (p *preferencesService) GetWindowSize() (width, height int, maximised, nativeTitlebar bool) {
 	data := p.pref.GetPreferences()
-	width, height, maximised = data.Behavior.WindowWidth, data.Behavior.WindowHeight, data.Behavior.WindowMaximised
+	width, height = data.Behavior.WindowWidth, data.Behavior.WindowHeight
+	maximised, nativeTitlebar = data.Behavior.WindowMaximised, data.Behavior.NativeTitlebar
 	if width <= 0 {
 		width = consts.DEFAULT_WINDOW_WIDTH
 	}

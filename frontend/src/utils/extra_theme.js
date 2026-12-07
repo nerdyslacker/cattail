@@ -30,6 +30,10 @@ export const extraDarkTheme = {
  * @param {boolean} dark
  * @return ExtraTheme
  */
-export const extraTheme = (dark) => {
-    return dark ? extraDarkTheme : extraLightTheme
+export const extraTheme = (dark, preset = 'default') => {
+    const palette = themePresetPalette(preset, dark)
+    return palette
+        ? { titleColor: palette.panel, sidebarColor: palette.panel, splitColor: palette.hover }
+        : dark ? extraDarkTheme : extraLightTheme
 }
+import { themePresetPalette } from '@/utils/theme.js'

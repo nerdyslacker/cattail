@@ -3,18 +3,20 @@ import ContentPane from './components/content/ContentPane.vue'
 import BrowserPane from './components/sidebar/BrowserPane.vue'
 import { computed, onMounted, reactive, ref, watchEffect } from 'vue'
 import { debounce } from 'lodash'
-import { useThemeVars } from 'naive-ui'
+import { useMessage, useThemeVars } from 'naive-ui'
 import usePreferencesStore from './stores/preferences.js'
 import useTailScaleStore from './stores/tailscale.js'
 import ToolbarControlWidget from '@/components/common/ToolbarControlWidget.vue'
+import SettingsDialog from '@/components/SettingsDialog.vue'
 import { Events, Window } from '@wailsio/runtime'
 import { isMacOS } from '@/utils/platform.js'
 import iconUrl from '@/assets/images/icon.png'
 import ResizeableWrapper from '@/components/common/ResizeableWrapper.vue'
 import { extraTheme } from '@/utils/extra_theme.js'
-import { FrownOpenRegular } from '@vicons/fa'
+import { Cog, FrownOpenRegular } from '@vicons/fa'
 
 const themeVars = useThemeVars()
+const message = useMessage()
 
 const props = defineProps({
     loading: Boolean,
@@ -27,7 +29,7 @@ const data = reactive({
 
 const prefStore = usePreferencesStore()
 const exThemeVars = computed(() => {
-    return extraTheme(prefStore.isDark)
+    return extraTheme(prefStore.isDark, prefStore.general.themePreset)
 })
 // const preferences = ref({})
 // provide('preferences', preferences)
@@ -44,8 +46,9 @@ const logoWrapperWidth = computed(() => {
 const logoPaddingLeft = ref(10)
 const maximised = ref(false)
 const hideRadius = ref(false)
+const customChrome = computed(() => prefStore.behavior.nativeTitlebar !== true)
 const wrapperStyle = computed(() => {
-    return hideRadius.value
+    return hideRadius.value || !customChrome.value
         ? {}
         : {
               border: `1px solid ${themeVars.value.borderColor}`,
@@ -53,13 +56,14 @@ const wrapperStyle = computed(() => {
           }
 })
 const spinStyle = computed(() => {
-    return hideRadius.value
+    return hideRadius.value || !customChrome.value
         ? {
               backgroundColor: themeVars.value.bodyColor,
           }
         : {
               backgroundColor: themeVars.value.bodyColor,
               borderRadius: '10px',
+              overflow: 'hidden',
           }
 })
 
@@ -88,18 +92,27 @@ const onToggleMaximize = (isMaximised) => {
 
 const tailScaleStore = useTailScaleStore()
 const isOnline = ref(false)
+const togglingTailscale = ref(false)
+const showSettings = ref(false)
 const updateStatus = async () => {
   const prevOnline = isOnline.value
   isOnline.value = await tailScaleStore.updateStatus(prevOnline)
 }
 
 const onToggleTailScale = async (checked) => {
-  if (checked) {
-    await tailScaleStore.start()
-  } else {
-    await tailScaleStore.stop()
+  togglingTailscale.value = true
+  try {
+    if (checked) {
+      await tailScaleStore.start()
+    } else {
+      await tailScaleStore.stop()
+    }
+    await updateStatus()
+  } catch (error) {
+    message.error('Could not change Tailscale state: ' + error)
+  } finally {
+    togglingTailscale.value = false
   }
-  await updateStatus()
 }
 
 watchEffect(async () => {
@@ -127,13 +140,16 @@ onMounted(async () => {
 <template>
     <!-- app content-->
     <n-spin :show="props.loading" :style="spinStyle" :theme-overrides="{ opacitySpinning: 0 }">
-        <div id="app-content-wrapper" :style="wrapperStyle" class="flex-box-v">
+        <div id="app-content-wrapper" :style="[wrapperStyle, prefStore.generalFont]" class="flex-box-v">
             <!-- title bar -->
             <div
+                v-if="customChrome"
                 id="app-toolbar"
-                :style="{ height: data.toolbarHeight + 'px' }"
                 class="flex-box-h"
-                style="--wails-draggable: drag"
+                :style="{
+                    height: data.toolbarHeight + 'px',
+                    '--wails-draggable': customChrome ? 'drag' : 'none',
+                }"
                 @dblclick="Window.ToggleMaximise">
                 <!-- title -->
                 <div
@@ -147,7 +163,8 @@ onMounted(async () => {
                         <n-avatar :size="32" :src="iconUrl" color="#0000" style="min-width: 32px" />
                         <div style="min-width: 68px; font-weight: 800">Cattail</div>
                         <transition name="fade">
-                            <n-switch size="medium" @update:value="onToggleTailScale" :value="isOnline" />
+                            <n-switch size="medium" :loading="togglingTailscale" :disabled="togglingTailscale"
+                                aria-label="Turn Tailscale on or off" @update:value="onToggleTailScale" :value="isOnline" />
                         </transition>
                     </n-space>
                 </div>
@@ -158,7 +175,7 @@ onMounted(async () => {
                 <div class="flex-item-expand"></div>
                 <!-- simulate window control buttons -->
                 <toolbar-control-widget
-                    v-if="!isMacOS()"
+                    v-if="customChrome && !isMacOS()"
                     :maximised="maximised"
                     :size="data.toolbarHeight"
                     style="align-self: flex-start" />
@@ -166,7 +183,6 @@ onMounted(async () => {
             <!-- content -->
             <div v-if="isOnline"
                 id="app-content"
-                :style="prefStore.generalFont"
                 class="flex-box-h flex-item-expand"
                 style="--wails-draggable: none">
                 <!-- browser page -->
@@ -180,7 +196,7 @@ onMounted(async () => {
                         @update:size="handleResize">
                         <browser-pane class="app-side flex-item-expand" />
                     </resizeable-wrapper>
-                    <content-pane class="flex-item-expand" />
+                    <content-pane class="flex-item-expand" @open-settings="showSettings = true" />
                 </div>
             </div>
             <n-space v-else class="content-area flex-box-h flex-item-expand" align="center" justify="center">
@@ -189,13 +205,24 @@ onMounted(async () => {
                         <n-icon :component="FrownOpenRegular"></n-icon>
                     </template>
                     <template #extra>
-                        <n-tag type="warning" size="large">
-                            TAILSCALE IS NOT CONNECTED
-                        </n-tag>
+                        <n-flex vertical align="center">
+                            <n-tag type="warning" size="large">
+                                TAILSCALE IS NOT CONNECTED
+                            </n-tag>
+                            <n-button @click="showSettings = true">
+                                <template #icon><n-icon :component="Cog" /></template>
+                                Settings
+                            </n-button>
+                        </n-flex>
                     </template>
                 </n-empty>
             </n-space>
         </div>
+        <settings-dialog
+            v-model:show="showSettings"
+            :tailscale-online="isOnline"
+            :tailscale-busy="togglingTailscale"
+            @toggle-tailscale="onToggleTailScale" />
     </n-spin>
 </template>
 
