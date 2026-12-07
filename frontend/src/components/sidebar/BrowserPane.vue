@@ -1,8 +1,9 @@
 <script setup>
 import { useThemeVars } from 'naive-ui'
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import useTailScaleStore from '../../stores/tailscale.js'
 import OsIcon from '@/components/common/OsIcon.vue'
+import { filterPeers } from '@/utils/peerFilters.js'
 
 const props = defineProps({
 
@@ -10,17 +11,30 @@ const props = defineProps({
 
 const themeVars = useThemeVars()
 const tailScaleStore = useTailScaleStore()
+const search = ref('')
+const searchInput = ref(null)
+const showOffline = ref(true)
+
+const focusSearch = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        searchInput.value?.focus()
+    }
+}
 
 // Ensure the data is loaded
 onMounted(async () => {
+    window.addEventListener('keydown', focusSearch)
     if (!tailScaleStore.namespaces) {
         await tailScaleStore.load();
     }
 });
 
+onBeforeUnmount(() => window.removeEventListener('keydown', focusSearch))
+
 // Access namespaces from the store
 const namespaces = computed(() => {
-    return tailScaleStore.namespaces && tailScaleStore.namespaces.map(namespace => {
+    return (tailScaleStore.namespaces ?? []).map(namespace => {
         const sortedPeers = [...namespace.peers].sort((a, b) => {
             if (a.online === b.online) {
                 // If both peers have the same online status, sort by last_seen
@@ -31,9 +45,9 @@ const namespaces = computed(() => {
         })
         return {
             ...namespace,
-            peers: sortedPeers
+            peers: filterPeers(sortedPeers, search.value, showOffline.value)
         }
-    })
+    }).filter(namespace => namespace.peers.length)
 });
 
 </script>
@@ -62,13 +76,36 @@ const namespaces = computed(() => {
                 </n-list-item>
             </n-list>
 
+            <div class="peer-controls">
+                <n-input
+                    ref="searchInput"
+                    v-model:value="search"
+                    aria-label="Search peers"
+                    clearable
+                    placeholder="Search peers"
+                />
+                <n-flex align="center" justify="space-between">
+                    <span>Show offline</span>
+                    <n-switch v-model:value="showOffline" aria-label="Show offline peers" />
+                </n-flex>
+            </div>
+
             <n-scrollbar class="nav-pane-scroll flex-item-expand">
-                <div v-for="namespace in namespaces">
+                <n-empty v-if="namespaces.length === 0" description="No matching peers" />
+                <div v-for="namespace in namespaces" :key="namespace.name">
                     <n-divider title-placement="left">
                         {{ namespace.name }}
                     </n-divider>
                     <n-list hoverable clickable>
-                        <n-list-item v-for="peer in namespace.peers">
+                        <n-list-item
+                            v-for="peer in namespace.peers"
+                            :key="peer.id"
+                            role="button"
+                            tabindex="0"
+                            @click="tailScaleStore.selectedPeer = peer"
+                            @keydown.enter="tailScaleStore.selectedPeer = peer"
+                            @keydown.space.prevent="tailScaleStore.selectedPeer = peer"
+                        >
                             <template #prefix>
                                 <n-tag :bordered="false" type="info">
                                     <os-icon :name="peer.os" size="16" />
@@ -82,7 +119,7 @@ const namespaces = computed(() => {
                                     {{ tailScaleStore.dateDiff(peer.last_seen) }}
                                 </n-tag>
                             </template>
-                            <n-thing @click="tailScaleStore.selectedPeer = peer">
+                            <n-thing>
                                 <n-flex>
                                     <n-ellipsis style="max-width: 200px">
                                         {{ peer.name }}
@@ -143,6 +180,12 @@ const namespaces = computed(() => {
 
 .nav-pane-scroll {
     min-height: 0;
+}
+
+.peer-controls {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
 }
 
 .nav-pane-top {
