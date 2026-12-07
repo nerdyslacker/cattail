@@ -2,7 +2,7 @@ package storage
 
 import (
 	"os"
-	"path"
+	"path/filepath"
 
 	"github.com/vrischmann/userdir"
 )
@@ -16,7 +16,7 @@ type localStorage struct {
 // NewLocalStore returns a localStore instance.
 func NewLocalStore(filename string) *localStorage {
 	return &localStorage{
-		ConfPath: path.Join(userdir.GetConfigHome(), "Cattail", filename),
+		ConfPath: filepath.Join(userdir.GetConfigHome(), "Cattail", filename),
 	}
 }
 
@@ -33,24 +33,21 @@ func (l *localStorage) Load() ([]byte, error) {
 // Store writes data to the user's configuration directory at the given
 // filename.
 func (l *localStorage) Store(data []byte) error {
-	dir := path.Dir(l.ConfPath)
+	dir := filepath.Dir(l.ConfPath)
 	if err := ensureDirExists(dir); err != nil {
 		return err
 	}
-	if err := os.WriteFile(l.ConfPath, data, 0777); err != nil {
+	if err := os.WriteFile(l.ConfPath, data, 0600); err != nil {
 		return err
 	}
-	return nil
+	return os.Chmod(l.ConfPath, 0600)
 }
 
 // ensureDirExists checks for the existence of the directory at the given path,
 // which is created if it does not exist.
 func ensureDirExists(path string) error {
-	_, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		if err = os.Mkdir(path, 0777); err != nil {
-			return err
-		}
+	if err := os.MkdirAll(path, 0700); err != nil {
+		return err
 	}
-	return nil
+	return os.Chmod(path, 0700)
 }

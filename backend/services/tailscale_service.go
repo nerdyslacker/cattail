@@ -37,6 +37,7 @@ type tailScaleService struct {
 	client        local.Client
 	fileMod       chan struct{}
 	initClipboard sync.Once
+	clipboardErr  error
 	traySvc       *trayService
 	sshSessions   map[string]*sshSession
 	sshMu         sync.Mutex
@@ -81,6 +82,11 @@ func (tailSvc *tailScaleService) Startup(ctx context.Context) {
 
 	runtime.EventsOn(tailSvc.ctx, "file_upload", func(data ...interface{}) {
 		fmt.Println(data)
+	})
+	runtime.EventsOn(tailSvc.ctx, "wails:window:hide", func(optionalData ...interface{}) {
+		if tailSvc.traySvc != nil {
+			tailSvc.traySvc.isWindowHidden = true
+		}
 	})
 
 	// Init tray
@@ -191,10 +197,10 @@ func (tailSvc *tailScaleService) PingPeers() {
 	}
 }
 
-func (tailSvc *tailScaleService) UploadFile(dnsName string) {
+func (tailSvc *tailScaleService) UploadFile(dnsName string) error {
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get status: %w", err)
 	}
 
 	peers := status.Peers()
@@ -204,7 +210,7 @@ func (tailSvc *tailScaleService) UploadFile(dnsName string) {
 		return peer.DNSName == dnsName
 	})
 	if i == -1 {
-		return
+		return fmt.Errorf("peer %q not found", dnsName)
 	}
 
 	peer := status.Peer[peers[i]]
@@ -216,30 +222,34 @@ func (tailSvc *tailScaleService) UploadFile(dnsName string) {
 		}(),
 	})
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("select file: %w", err)
 	}
 
 	if len(filename) == 0 {
-		return
+		return nil
 	}
 
 	file, err := os.Open(filename)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("open file: %w", err)
 	}
 	defer file.Close()
 
-	stat, _ := file.Stat()
+	stat, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("stat file: %w", err)
+	}
 
 	err = tailSvc.client.PushFile(tailSvc.ctx, peer.ID, stat.Size(), stat.Name(), file)
 	if err != nil {
-		log.Printf("error uploading file to %s: %s\n", dnsName, err)
+		return fmt.Errorf("send file to %s: %w", dnsName, err)
 	}
 
 	Notify("File %s sent to %s", stat.Name(), dnsName)
+	return nil
 }
 
-func (tailSvc *tailScaleService) AcceptFile(filename string) {
+func (tailSvc *tailScaleService) AcceptFile(filename string) error {
 	dir, err := runtime.OpenDirectoryDialog(tailSvc.ctx, runtime.OpenDialogOptions{
 		DefaultDirectory: func() string {
 			dir, _ := os.UserHomeDir()
@@ -247,54 +257,87 @@ func (tailSvc *tailScaleService) AcceptFile(filename string) {
 		}(),
 	})
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("select destination: %w", err)
 	}
-	defer func() {
-		tailSvc.RemoveFile(filename)
-	}()
+	if _, ok := waitingFilePath(dir, filename); !ok {
+		return nil
+	}
 
-	r, _, err := tailSvc.client.GetWaitingFile(tailSvc.ctx, filename)
+	r, size, err := tailSvc.client.GetWaitingFile(tailSvc.ctx, filename)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get waiting file: %w", err)
 	}
 	defer r.Close()
 
-	dstPath := filepath.Join(dir, filename)
-	file, err := os.Create(dstPath)
+	dstPath, err := saveWaitingFile(dir, filename, r, size)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("save waiting file: %w", err)
 	}
-	defer file.Close()
-
-	_, _ = io.Copy(file, r)
+	if err := tailSvc.RemoveFile(filename); err != nil {
+		return err
+	}
 
 	Notify("Downloaded %s to %s", filename, dstPath)
+	return nil
 }
 
-func (tailSvc *tailScaleService) RemoveFile(filename string) {
+func waitingFilePath(dir, filename string) (string, bool) {
+	if dir == "" {
+		return "", false
+	}
+	name := filepath.Base(filename)
+	if name == "." || name == string(filepath.Separator) {
+		return "", false
+	}
+	return filepath.Join(dir, name), true
+}
+
+func saveWaitingFile(dir, filename string, r io.Reader, size int64) (path string, err error) {
+	path, ok := waitingFilePath(dir, filename)
+	if !ok {
+		return "", nil
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return path, err
+	}
+	defer func() {
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			_ = os.Remove(path)
+		}
+	}()
+	_, err = io.CopyN(file, r, size)
+	return path, err
+}
+
+func (tailSvc *tailScaleService) RemoveFile(filename string) error {
 	log.Printf("Removing file %s\n", filename)
 
-	err := tailSvc.client.DeleteWaitingFile(tailSvc.ctx, filename)
-	if err != nil {
-		log.Printf("Removing file: %s: %s\n", filename, err)
+	if err := tailSvc.client.DeleteWaitingFile(tailSvc.ctx, filename); err != nil {
+		return fmt.Errorf("remove waiting file: %w", err)
 	}
 
 	tailSvc.fileMod <- struct{}{}
+	return nil
 }
 
-func (tailSvc *tailScaleService) CurrentAccount() string {
+func (tailSvc *tailScaleService) CurrentAccount() (string, error) {
 	current, _, err := tailSvc.client.ProfileStatus(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return "", fmt.Errorf("get current account: %w", err)
 	}
 
-	return current.Name
+	return current.Name, nil
 }
 
-func (tailSvc *tailScaleService) SetExitNode(dnsName string) {
+func (tailSvc *tailScaleService) SetExitNode(dnsName string) error {
+	defer runtime.EventsEmit(tailSvc.ctx, "exit_node_connect")
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get status: %w", err)
 	}
 
 	peers := status.Peers()
@@ -304,7 +347,7 @@ func (tailSvc *tailScaleService) SetExitNode(dnsName string) {
 		return peer.DNSName == dnsName
 	})
 	if i == -1 {
-		return
+		return fmt.Errorf("peer %q not found", dnsName)
 	}
 
 	peer := status.Peer[peers[i]]
@@ -340,47 +383,48 @@ func (tailSvc *tailScaleService) SetExitNode(dnsName string) {
 		}
 
 		if !success {
-			runtime.EventsEmit(tailSvc.ctx, "exit_node_connect")
-			return
+			return fmt.Errorf("set %q as exit node", dnsName)
 		}
 	}
 
 	_, err = tailSvc.client.EditPrefs(tailSvc.ctx, prefs)
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit exit-node preference: %w", err)
 	}
-
-	runtime.EventsEmit(tailSvc.ctx, "exit_node_connect")
 
 	if peer.ExitNode {
 		Notify("Removed exit node %s", peer.DNSName)
 	} else {
 		Notify("Using %s as exit node", peer.DNSName)
 	}
+	return nil
 }
 
-func (tailSvc *tailScaleService) AdvertiseExitNode(dnsName string) {
+func exitNodeRoutes() []netip.Prefix {
+	return []netip.Prefix{tsaddr.AllIPv4(), tsaddr.AllIPv6()}
+}
+
+func (tailSvc *tailScaleService) AdvertiseExitNode(dnsName string) error {
+	defer runtime.EventsEmit(tailSvc.ctx, "advertise_exit_node_done")
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get status: %w", err)
 	}
 
-	if status.Self.DNSName != dnsName {
-		return
+	if status.Self == nil || status.Self.DNSName != dnsName {
+		return fmt.Errorf("local peer %q not found", dnsName)
 	}
 
 	curPrefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get preferences: %w", err)
 	}
 
 	isAdvertise := curPrefs.AdvertisesExitNode()
 
 	prefs := &ipn.MaskedPrefs{
 		Prefs: ipn.Prefs{
-			AdvertiseRoutes: append([]netip.Prefix{},
-				tsaddr.AllIPv4(), tsaddr.AllIPv4(),
-			),
+			AdvertiseRoutes: exitNodeRoutes(),
 		},
 		AdvertiseRoutesSet: true,
 	}
@@ -394,28 +438,26 @@ func (tailSvc *tailScaleService) AdvertiseExitNode(dnsName string) {
 
 	_, err = tailSvc.client.EditPrefs(tailSvc.ctx, prefs)
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit exit-node advertisement: %w", err)
 	}
-
-	runtime.EventsEmit(tailSvc.ctx, "advertise_exit_node_done")
 
 	if isAdvertise {
 		Notify("Removed advertising node")
 	} else {
 		Notify("Advertising as exit node")
 	}
+	return nil
 }
 
 func (tailSvc *tailScaleService) AdvertiseRoutes(routes string) error {
 	curPrefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
 
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get preferences: %w", err)
 	}
 
 	exit := curPrefs.AdvertisesExitNode()
 
-	
 	if strings.TrimSpace(routes) == "" {
 		curPrefs.AdvertiseRoutes = nil
 	} else {
@@ -425,8 +467,7 @@ func (tailSvc *tailScaleService) AdvertiseRoutes(routes string) error {
 			ipStr = strings.TrimSpace(ipStr)
 			prefix, err := netip.ParsePrefix(ipStr)
 			if err != nil {
-				log.Println(err)
-				return nil
+				return fmt.Errorf("parse route %q: %w", ipStr, err)
 			}
 			prefixes = append(prefixes, prefix)
 		}
@@ -442,7 +483,7 @@ func (tailSvc *tailScaleService) AdvertiseRoutes(routes string) error {
 	})
 
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit advertised routes: %w", err)
 	}
 
 	return nil
@@ -459,7 +500,7 @@ func (tailSvc *tailScaleService) AllowLANAccess(allow bool) error {
 	})
 
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit LAN access preference: %w", err)
 	}
 
 	if allow {
@@ -482,7 +523,7 @@ func (tailSvc *tailScaleService) AcceptRoutes(accept bool) error {
 	})
 
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit route preference: %w", err)
 	}
 
 	if accept {
@@ -505,7 +546,7 @@ func (tailSvc *tailScaleService) RunSSH(run bool) error {
 	})
 
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("edit SSH preference: %w", err)
 	}
 
 	if run {
@@ -521,7 +562,7 @@ func (tailSvc *tailScaleService) SetControlURL(controlURL string) error {
 	curPrefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
 
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get preferences: %w", err)
 	}
 
 	curPrefs.ControlURL = controlURL
@@ -531,26 +572,28 @@ func (tailSvc *tailScaleService) SetControlURL(controlURL string) error {
 	})
 
 	if err != nil {
-		log.Println(err)
+		return fmt.Errorf("set control URL: %w", err)
 	}
 
 	return nil
 }
 
-func (tailSvc *tailScaleService) CopyClipboard(s string) {
+func (tailSvc *tailScaleService) CopyClipboard(s string) error {
 	tailSvc.initClipboard.Do(func() {
-		if err := clipboard.Init(); err != nil {
-			panic(err)
-		}
+		tailSvc.clipboardErr = clipboard.Init()
 	})
+	if tailSvc.clipboardErr != nil {
+		return fmt.Errorf("initialize clipboard: %w", tailSvc.clipboardErr)
+	}
 	log.Printf("Copying \"%s\" to the clipboard\n", s)
 	clipboard.Write(clipboard.FmtText, []byte(s))
+	return nil
 }
 
-func (tailSvc *tailScaleService) Accounts() []string {
+func (tailSvc *tailScaleService) Accounts() ([]string, error) {
 	current, all, err := tailSvc.client.ProfileStatus(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("get accounts: %w", err)
 	}
 
 	names := tl.Filter(
@@ -562,21 +605,23 @@ func (tailSvc *tailScaleService) Accounts() []string {
 		},
 	)
 
-	return names
+	return names, nil
 }
 
-func (tailSvc *tailScaleService) Self() types.Peer {
+func (tailSvc *tailScaleService) Self() (types.Peer, error) {
 	log.Printf("Requesting self")
 
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
-		log.Printf("Requesting self: %s\n", err)
-		return types.Peer{}
+		return types.Peer{}, fmt.Errorf("get status: %w", err)
 	}
 
 	curPrefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return types.Peer{}, fmt.Errorf("get preferences: %w", err)
+	}
+	if status.Self == nil {
+		return types.Peer{}, fmt.Errorf("local peer not found")
 	}
 
 	self := status.Self
@@ -587,20 +632,19 @@ func (tailSvc *tailScaleService) Self() types.Peer {
 	peer.AcceptRoutes = curPrefs.RouteAll
 	peer.RunSSH = curPrefs.RunSSH
 
-	return peer
+	return peer, nil
 }
 
-func (tailSvc *tailScaleService) Files() []types.File {
+func (tailSvc *tailScaleService) Files() ([]types.File, error) {
 	files, err := tailSvc.client.AwaitWaitingFiles(tailSvc.ctx, time.Second)
 	if err != nil {
 		if strings.Contains(err.Error(), taildrop.ErrNoTaildrop.Error()) {
-			return nil
+			return nil, nil
 		}
 		if tailSvc.ctx.Err() != nil {
-			return nil
+			return nil, nil
 		}
-		log.Println(err)
-		return nil
+		return nil, fmt.Errorf("get waiting files: %w", err)
 	}
 
 	return tl.Map(files, func(file apitype.WaitingFile) types.File {
@@ -608,20 +652,19 @@ func (tailSvc *tailScaleService) Files() []types.File {
 			Name: file.Name,
 			Size: file.Size,
 		}
-	})
+	}), nil
 }
 
-func (tailSvc *tailScaleService) Namespaces() []types.Namespace {
+func (tailSvc *tailScaleService) Namespaces() ([]types.Namespace, error) {
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
-		log.Printf("requesting instance: %s\n", err)
-		return nil
+		return nil, fmt.Errorf("get status: %w", err)
 	}
 
 	curPrefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
 
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("get preferences: %w", err)
 	}
 
 	res := make([]types.Namespace, 0)
@@ -647,31 +690,33 @@ func (tailSvc *tailScaleService) Namespaces() []types.Namespace {
 		}
 	}
 
-	return res
+	return res, nil
 }
 
-func (tailSvc *tailScaleService) SwitchTo(account string) {
+func (tailSvc *tailScaleService) SwitchTo(account string) error {
 	current, all, err := tailSvc.client.ProfileStatus(tailSvc.ctx)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("get accounts: %w", err)
 	}
 
 	if account == current.Name {
-		return
+		return nil
 	}
 
 	all = tl.Filter(all, func(profile ipn.LoginProfile) bool {
 		return profile.Name == account
 	})
 	if len(all) == 0 {
-		log.Printf("Profile %s not found\n", account)
-		return
+		return fmt.Errorf("account %q not found", account)
 	}
 
 	log.Printf("Profile %s", all[0].ID)
-	tailSvc.client.SwitchProfile(tailSvc.ctx, all[0].ID)
+	if err := tailSvc.client.SwitchProfile(tailSvc.ctx, all[0].ID); err != nil {
+		return fmt.Errorf("switch account: %w", err)
+	}
 
 	Notify("Switched to account: %s", account)
+	return nil
 }
 
 func (tailSvc *tailScaleService) GetStatus() bool {
@@ -722,6 +767,19 @@ func (tailSvc *tailScaleService) Start() error {
 	}
 
 	if status.NeedsLogin() {
+		prefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
+		if err != nil {
+			return fmt.Errorf("get preferences: %w", err)
+		}
+		status.Prefs = prefs
+		if !status.OperatorIsCurrent() {
+			_, err := runtime.MessageDialog(tailSvc.ctx, runtime.MessageDialogOptions{
+				Type:    runtime.ErrorDialog,
+				Title:   "Tailscale Operator Required",
+				Message: "Run sudo tailscale set --operator=$USER, then try again.",
+			})
+			return err
+		}
 		result, err := runtime.MessageDialog(tailSvc.ctx, runtime.MessageDialogOptions{
 			Type:          runtime.QuestionDialog,
 			Title:         "Login Required",
@@ -735,19 +793,25 @@ func (tailSvc *tailScaleService) Start() error {
 		}
 
 		if result == "Yes" {
-			 tailSvc.handleTailscaleLogin()
+			return tailSvc.handleTailscaleLogin()
 		}
 
 		return nil
 	}
 
+	if err := cli.Run([]string{"up"}); err != nil {
+		return err
+	}
 	Notify("Tailscale started")
-	return cli.Run([]string{"up"})
+	return nil
 }
 
 func (tailSvc *tailScaleService) Stop() error {
+	if err := cli.Run([]string{"down"}); err != nil {
+		return err
+	}
 	Notify("Tailscale stopped")
-	return cli.Run([]string{"down"})
+	return nil
 }
 
 func (tailSvc *tailScaleService) Refresh() {
@@ -762,9 +826,6 @@ func (tailSvc *tailScaleService) Refresh() {
 			case <-ticker.C:
 				currentStatus := tailSvc.UpdateStatus(previousStatus)
 				previousStatus = currentStatus
-				runtime.EventsOn(tailSvc.ctx, "wails:window:hide", func(optionalData ...interface{}) {
-					tailSvc.traySvc.isWindowHidden = true
-				})
 			case <-tailSvc.ctx.Done():
 				return
 			}
@@ -790,8 +851,8 @@ func (tailSvc *tailScaleService) watchFiles() {
 			if tailSvc.ctx.Err() != nil {
 				return
 			}
-			
-		    log.Println(err)
+
+			log.Println(err)
 		}
 
 		if len(files) != prevFiles {
@@ -822,7 +883,7 @@ func (tailSvc *tailScaleService) watchIPN() {
 				break
 			}
 
-			if not.FilesWaiting != nil {	
+			if not.FilesWaiting != nil {
 				tailSvc.fileMod <- struct{}{}
 			}
 

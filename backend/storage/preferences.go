@@ -99,6 +99,9 @@ func (p *PreferencesStorage) SetPreferences(pf *types.Preferences) error {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 
+	if len(pf.SshCredentials) == 0 {
+		pf.SshCredentials = p.getPreferences().SshCredentials
+	}
 	return p.savePreferences(pf)
 }
 
