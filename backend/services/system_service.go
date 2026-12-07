@@ -3,15 +3,15 @@ package services
 import (
 	"cattail/backend/consts"
 	"cattail/backend/types"
-	"context"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	runtime2 "runtime"
 	"sync"
 	"time"
 )
 
 type systemService struct {
-	ctx        context.Context
+	app        *application.App
+	window     *application.WebviewWindow
 	appVersion string
 }
 
@@ -30,19 +30,14 @@ func System() *systemService {
 	return system
 }
 
-func (s *systemService) Start(ctx context.Context, version string) {
-	s.ctx = ctx
+func StartSystem(s *systemService, app *application.App, window *application.WebviewWindow, version string) {
+	s.app = app
+	s.window = window
 	s.appVersion = version
 
-	// maximize the window if screen size is lower than the minimum window size
-	if screen, err := runtime.ScreenGetAll(ctx); err == nil && len(screen) > 0 {
-		for _, sc := range screen {
-			if sc.IsCurrent {
-				if sc.Size.Width < consts.MIN_WINDOW_WIDTH || sc.Size.Height < consts.MIN_WINDOW_HEIGHT {
-					runtime.WindowMaximise(ctx)
-					break
-				}
-			}
+	if screen, err := window.GetScreen(); err == nil && screen != nil {
+		if screen.WorkArea.Width < consts.MIN_WINDOW_WIDTH || screen.WorkArea.Height < consts.MIN_WINDOW_HEIGHT {
+			window.Maximise()
 		}
 	}
 }
@@ -67,40 +62,40 @@ func (s *systemService) loopWindowEvent() {
 	var dirty bool
 	for {
 		time.Sleep(300 * time.Millisecond)
-		if s.ctx == nil {
+		if s.window == nil {
 			continue
 		}
 
 		dirty = false
-		if f := runtime.WindowIsFullscreen(s.ctx); f != fullscreen {
+		if f := s.window.IsFullscreen(); f != fullscreen {
 			// full-screen switched
 			fullscreen = f
 			dirty = true
 		}
 
-		if w, h := runtime.WindowGetSize(s.ctx); w != width || h != height {
+		if w, h := s.window.Size(); w != width || h != height {
 			// window size changed
 			width, height = w, h
 			dirty = true
 		}
 
-		if m := runtime.WindowIsMaximised(s.ctx); m != maximised {
+		if m := s.window.IsMaximised(); m != maximised {
 			maximised = m
 			dirty = true
 		}
 
-		if m := runtime.WindowIsMinimised(s.ctx); m != minimised {
+		if m := s.window.IsMinimised(); m != minimised {
 			minimised = m
 			dirty = true
 		}
 
-		if n := runtime.WindowIsNormal(s.ctx); n != normal {
+		if n := !fullscreen && !maximised && !minimised; n != normal {
 			normal = n
 			dirty = true
 		}
 
 		if dirty {
-			runtime.EventsEmit(s.ctx, "window_changed", map[string]any{
+			s.app.Event.Emit("window_changed", map[string]any{
 				"fullscreen": fullscreen,
 				"width":      width,
 				"height":     height,

@@ -1,0 +1,38 @@
+version: '3'
+
+vars:
+  APP_NAME: cattail
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+
+tasks:
+  generate:
+    cmds:
+      - wails3 generate bindings -clean=true
+
+  frontend:
+    deps: [generate]
+    dir: frontend
+    cmds:
+      - npm run {{if eq .DEV "true"}}build:dev{{else}}build{{end}}
+
+  build:
+    deps:
+      - task: frontend
+        vars:
+          DEV: '{{.DEV}}'
+    cmds:
+      - mkdir -p bin
+      - go build {{if ne .DEV "true"}}-tags production -trimpath -ldflags="-w -s"{{end}} -buildvcs=false -o bin/cattail .
+
+  dev:frontend:
+    dir: frontend
+    cmds:
+      - npm run dev -- --port {{.VITE_PORT}} --strictPort
+
+  dev:
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  run:
+    cmds:
+      - bin/cattail

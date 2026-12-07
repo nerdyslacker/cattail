@@ -9,11 +9,12 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/creack/pty"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 type sshSessionType int
@@ -29,9 +30,9 @@ type sshSession struct {
 	SessionType sshSessionType
 	Cancel      context.CancelFunc
 
-	Cmd         *exec.Cmd
-	PtyFile     *os.File
-	pipeStdout  io.Reader
+	Cmd        *exec.Cmd
+	PtyFile    *os.File
+	pipeStdout io.Reader
 
 	SSHClient  *ssh.Client
 	SSHSession *ssh.Session
@@ -97,9 +98,19 @@ func (tailSvc *tailScaleService) ConnectDirectSSH(host string, port int,
 	_, cancel := context.WithCancel(tailSvc.ctx)
 
 	addr := fmt.Sprintf("%s:%d", host, port)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		cancel()
+		return "", fmt.Errorf("locating known_hosts: %w", err)
+	}
+	hostKeyCallback, err := knownhosts.New(filepath.Join(home, ".ssh", "known_hosts"))
+	if err != nil {
+		cancel()
+		return "", fmt.Errorf("loading known_hosts: %w", err)
+	}
 	config := &ssh.ClientConfig{
 		User:            username,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKeyCallback,
 		Timeout:         10 * time.Second,
 	}
 
@@ -243,18 +254,12 @@ func (tailSvc *tailScaleService) CloseSSHSession(sessionID string) error {
 		}
 	}
 
-	runtime.EventsEmit(tailSvc.ctx, "ssh:closed:"+sessionID)
+	tailSvc.app.Event.Emit("ssh:closed:" + sessionID)
 	return nil
 }
 
 func (tailSvc *tailScaleService) BrowsePrivateKey() (string, error) {
-	path, err := runtime.OpenFileDialog(tailSvc.ctx, runtime.OpenDialogOptions{
-		Title: "Select SSH Private Key",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "All Files (*.*)", Pattern: "*.*"},
-			{DisplayName: "PEM Files (*.pem)", Pattern: "*.pem"},
-		},
-	})
+	path, err := tailSvc.app.Dialog.OpenFile().SetTitle("Select SSH Private Key").AddFilter("All Files (*.*)", "*.*").AddFilter("PEM Files (*.pem)", "*.pem").AttachToWindow(tailSvc.window).PromptForSingleSelection()
 	if err != nil {
 		return "", err
 	}
@@ -278,11 +283,11 @@ func (tailSvc *tailScaleService) sshOutputReader(session *sshSession) {
 		n, err := source.Read(buf)
 		if n > 0 {
 			encoded := base64.StdEncoding.EncodeToString(buf[:n])
-			runtime.EventsEmit(tailSvc.ctx, "ssh:output:"+session.ID, encoded)
+			tailSvc.app.Event.Emit("ssh:output:"+session.ID, encoded)
 		}
 		if err != nil {
 			if err != io.EOF {
-				runtime.EventsEmit(tailSvc.ctx, "ssh:error:"+session.ID, err.Error())
+				tailSvc.app.Event.Emit("ssh:error:"+session.ID, err.Error())
 			}
 			return
 		}
@@ -300,7 +305,7 @@ func (tailSvc *tailScaleService) sshWaiter(session *sshSession) {
 	}
 
 	if exitErr != nil {
-		runtime.EventsEmit(tailSvc.ctx, "ssh:error:"+session.ID, exitErr.Error())
+		tailSvc.app.Event.Emit("ssh:error:"+session.ID, exitErr.Error())
 	}
-	runtime.EventsEmit(tailSvc.ctx, "ssh:closed:"+session.ID)
+	tailSvc.app.Event.Emit("ssh:closed:" + session.ID)
 }

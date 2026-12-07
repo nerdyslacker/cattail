@@ -2,8 +2,8 @@
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { EventsOn, EventsOff } from 'wailsjs/runtime'
-import { WriteSSHInput, ResizeSSHTerminal } from 'wailsjs/go/services/tailScaleService'
+import { Events } from '@wailsio/runtime'
+import { WriteSSHInput, ResizeSSHTerminal } from 'bindings/tailscaleservice.js'
 import '@xterm/xterm/css/xterm.css'
 
 const props = defineProps({
@@ -18,6 +18,7 @@ const terminalContainer = ref(null)
 let terminal = null
 let fitAddon = null
 let observer = null
+let unsubscribe = []
 
 const outputEvent = `ssh:output:${props.sessionId}`
 const errorEvent = `ssh:error:${props.sessionId}`
@@ -52,17 +53,15 @@ onMounted(async () => {
   terminal.loadAddon(fitAddon)
   terminal.open(terminalContainer.value)
 
-  EventsOn(outputEvent, (encoded) => {
-    try { terminal.write(atob(encoded)) } catch (e) { /* ignore */ }
-  })
-  EventsOn(errorEvent, (msg) => {
+  unsubscribe = [Events.On(outputEvent, ({ data: encoded }) => {
+    try { terminal.write(atob(encoded)) } catch {}
+  }), Events.On(errorEvent, ({ data: msg }) => {
     terminal.writeln(`\r\n\x1b[31mError: ${msg}\x1b[0m`)
-  })
-  EventsOn(closedEvent, () => {
+  }), Events.On(closedEvent, () => {
     terminal.writeln(`\r\n\x1b[33m--- Connection closed ---\x1b[0m`)
     terminal.options.disableStdin = true
     emit('close')
-  })
+  })]
 
   terminal.onData((data) => {
     WriteSSHInput(props.sessionId, data)
@@ -78,9 +77,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (observer) observer.disconnect()
-  EventsOff(outputEvent)
-  EventsOff(errorEvent)
-  EventsOff(closedEvent)
+  unsubscribe.forEach((off) => off())
   if (terminal) terminal.dispose()
 })
 

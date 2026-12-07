@@ -1,0 +1,33 @@
+version: '3'
+
+info:
+  companyName: nerdyslacker
+  productName: Cattail
+  productIdentifier: com.cattail.Cattail
+  description: Tailscale desktop client
+  copyright: (c) 2026 nerdyslacker
+  version: 0.1.0
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - bin
+    file:
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 build DEV=true
+      type: blocking
+    - cmd: wails3 task dev:frontend
+      type: background
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

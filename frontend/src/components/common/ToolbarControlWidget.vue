@@ -4,8 +4,7 @@ import WindowMax from '@/components/icons/WindowMax.vue'
 import WindowClose from '@/components/icons/WindowClose.vue'
 import { computed } from 'vue'
 import { useThemeVars } from 'naive-ui'
-import { EventsEmit } from 'wailsjs/runtime'
-import { Quit, WindowMinimise, WindowToggleMaximise, WindowHide } from 'wailsjs/runtime/runtime.js'
+import { Window } from '@wailsio/runtime'
 import WindowRestore from '@/components/icons/WindowRestore.vue'
 
 const themeVars = useThemeVars()
@@ -24,19 +23,15 @@ const buttonSize = computed(() => {
 })
 
 const handleMinimise = async () => {
-    WindowMinimise()
+    Window.Minimise()
 }
 
 const handleMaximise = () => {
-    WindowToggleMaximise()
+    Window.ToggleMaximise()
 }
 
 const handleClose = () => {
-    WindowHide()
-    EventsEmit("wails:window:hide", () => {
-        console.log("Window was hidden")
-    })
-    // Quit()
+    Window.Hide()
 }
 </script>
 

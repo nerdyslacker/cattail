@@ -5,8 +5,7 @@ import (
 	"runtime"
 
 	"cattail/backend/utils/trayicons"
-
-	"github.com/energye/systray"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 var (
@@ -18,69 +17,60 @@ var (
 )
 
 type trayService struct {
-	statusMenuItem *systray.MenuItem
-	showMenuItem   *systray.MenuItem
-	quitMenuItem   *systray.MenuItem
-	isWindowHidden bool
+	tray       *application.SystemTray
+	statusItem *application.MenuItem
 }
 
-func TrayService(isOnline bool) *trayService {
-	trayIcon := trayIcon(isOnline)
-	systray.SetTemplateIcon(trayIcon, trayIcon)
-	systray.SetIcon(trayIcon)
-	systray.SetTitle("Cattail")
-	systray.SetTooltip("Cattail")
-
-	show := systray.AddMenuItem("Show", "")
-	systray.AddSeparator()
-	status := systray.AddMenuItem("", "")
-	systray.AddSeparator()
-	quit := systray.AddMenuItem("Quit", "")
-
-	return &trayService{
-		statusMenuItem: status,
-		showMenuItem:   show,
-		quitMenuItem:   quit,
-		isWindowHidden: true,
-	}
-}
-
-var systrayExit = make(chan func(), 1)
-
-func (ts *trayService) Start(onReady func()) {
-	start, stop := systray.RunWithExternalLoop(onReady, nil)
-	select {
-	case f := <-systrayExit:
-		f()
-	default:
-	}
-
-	start()
-	systrayExit <- stop
-}
-
-func (ts *trayService) Stop() {
-	select {
-	case f := <-systrayExit:
-		f()
-	default:
-	}
+func TrayService(app *application.App, window *application.WebviewWindow, isOnline bool, start, stop func() error) *trayService {
+	tray := app.SystemTray.New()
+	menu := application.NewMenu()
+	menu.Add("Show").OnClick(func(*application.Context) {
+		window.Show()
+		window.Focus()
+	})
+	menu.AddSeparator()
+	status := menu.AddCheckbox("", isOnline)
+	menu.AddSeparator()
+	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit() })
+	service := &trayService{tray: tray, statusItem: status}
+	status.OnClick(func(*application.Context) {
+		if status.Checked() {
+			_ = start()
+		} else {
+			_ = stop()
+		}
+		service.ToggleStatusItem(status.Checked())
+	})
+	tray.SetIcon(trayIcon(isOnline))
+	tray.SetTemplateIcon(trayIcon(isOnline))
+	tray.SetLabel("Cattail")
+	tray.SetTooltip("Cattail")
+	tray.SetMenu(menu)
+	tray.OnClick(func() {
+		if window.IsVisible() {
+			window.Hide()
+		} else {
+			window.Show()
+			window.Focus()
+		}
+	})
+	tray.Run()
+	service.ToggleStatusItem(isOnline)
+	return service
 }
 
 func (ts *trayService) ToggleStatusItem(enabled bool) {
+	ts.statusItem.SetChecked(enabled)
 	if enabled {
-		ts.statusMenuItem.Check()
-		ts.statusMenuItem.SetTitle("Stop")
+		ts.statusItem.SetLabel("Stop")
 	} else {
-		ts.statusMenuItem.Uncheck()
-		ts.statusMenuItem.SetTitle("Start")
+		ts.statusItem.SetLabel("Start")
 	}
 }
 
 func (ts *trayService) setStatus(isOnline bool) {
-	trayIcon := trayIcon(isOnline)
-	systray.SetTemplateIcon(trayIcon, trayIcon)
-	systray.SetIcon(trayIcon)
+	ts.tray.SetIcon(trayIcon(isOnline))
+	ts.tray.SetTemplateIcon(trayIcon(isOnline))
 }
 
 func trayIcon(isOnline bool) []byte {
@@ -88,10 +78,8 @@ func trayIcon(isOnline bool) []byte {
 		iconActive = trayicons.Active
 		iconInactive = trayicons.Inactive
 	}
-
 	if isOnline {
 		return iconActive
 	}
-
 	return iconInactive
 }

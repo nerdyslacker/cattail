@@ -5,8 +5,7 @@ import {
     GetPreferences,
     RestorePreferences,
     SetPreferences,
-} from 'wailsjs/go/services/preferencesService.js'
-import { BrowserOpenURL } from 'wailsjs/runtime/runtime.js'
+} from 'bindings/preferencesservice.js'
 import { i18nGlobal } from '@/utils/i18n.js'
 import { enUS, NButton, NSpace, useOsTheme, zhCN } from 'naive-ui'
 import { h, nextTick } from 'vue'

@@ -4,16 +4,16 @@ import (
 	"cattail/backend/consts"
 	storage2 "cattail/backend/storage"
 	"cattail/backend/types"
-	"context"
 	"strings"
 	"sync"
 
-	runtime2 "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type preferencesService struct {
 	pref          *storage2.PreferencesStorage
 	clientVersion string
+	window        *application.WebviewWindow
 }
 
 var preferences *preferencesService
@@ -110,17 +110,18 @@ func (p *preferencesService) GetWindowSize() (width, height int, maximised bool)
 	return
 }
 
-func (p *preferencesService) GetWindowPosition(ctx context.Context) (x, y int) {
+func ConfigurePreferences(p *preferencesService, window *application.WebviewWindow) {
+	p.window = window
+}
+
+func (p *preferencesService) GetWindowPosition() (x, y int) {
 	data := p.pref.GetPreferences()
 	x, y = data.Behavior.WindowPosX, data.Behavior.WindowPosY
 	width, height := data.Behavior.WindowWidth, data.Behavior.WindowHeight
 	var screenWidth, screenHeight int
-	if screens, err := runtime2.ScreenGetAll(ctx); err == nil {
-		for _, screen := range screens {
-			if screen.IsCurrent {
-				screenWidth, screenHeight = screen.Size.Width, screen.Size.Height
-				break
-			}
+	if p.window != nil {
+		if screen, err := p.window.GetScreen(); err == nil && screen != nil {
+			screenWidth, screenHeight = screen.WorkArea.Width, screen.WorkArea.Height
 		}
 	}
 	if screenWidth <= 0 || screenHeight <= 0 {

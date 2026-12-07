@@ -5,10 +5,10 @@ import usePreferencesStore from './stores/preferences.js'
 import useTailScaleStore from './stores/tailscale.js'
 import { useI18n } from 'vue-i18n'
 import { darkTheme } from 'naive-ui'
-import { WindowSetDarkTheme, WindowSetLightTheme } from 'wailsjs/runtime/runtime.js'
-import { EventsOn } from 'wailsjs/runtime'
+import { Events } from '@wailsio/runtime'
 import { darkThemeOverrides, themeOverrides } from '@/utils/theme.js'
-import { Info } from 'wailsjs/go/services/systemService.js'
+import { Info } from 'bindings/systemservice.js'
+import { Files } from 'bindings/tailscaleservice.js'
 
 const prefStore = usePreferencesStore()
 const tailScaleStore = useTailScaleStore()
@@ -30,14 +30,14 @@ onMounted(async () => {
             // Force update (In Vue 3, it might not be necessary if reactive state is used correctly)
         }, 30_000);
 
-        EventsOn('update_all', async () => await tailScaleStore.load());
-        EventsOn('update_files', async () => {
+        Events.On('update_all', async () => await tailScaleStore.load());
+        Events.On('update_files', async () => {
             tailScaleStore.files = await Files();
         });
-        EventsOn('app_running', () => {
+        Events.On('app_running', () => {
             tailScaleStore.appRunning = true;
         });
-        EventsOn('app_not_running', () => {
+        Events.On('app_not_running', () => {
             tailScaleStore.selectedPeer = null;
             tailScaleStore.appRunning = false;
         });
@@ -45,12 +45,6 @@ onMounted(async () => {
         initializing.value = false
     }
 })
-
-// watch theme and dynamically switch
-watch(
-    () => prefStore.isDark,
-    (isDark) => (isDark ? WindowSetDarkTheme() : WindowSetLightTheme()),
-)
 
 // watch language and dynamically switch
 watch(

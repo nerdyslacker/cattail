@@ -7,7 +7,7 @@ import { useThemeVars } from 'naive-ui'
 import usePreferencesStore from './stores/preferences.js'
 import useTailScaleStore from './stores/tailscale.js'
 import ToolbarControlWidget from '@/components/common/ToolbarControlWidget.vue'
-import { EventsOn, WindowIsFullscreen, WindowIsMaximised, WindowToggleMaximise } from 'wailsjs/runtime/runtime.js'
+import { Events, Window } from '@wailsio/runtime'
 import { isMacOS } from '@/utils/platform.js'
 import iconUrl from '@/assets/images/icon.png'
 import ResizeableWrapper from '@/components/common/ResizeableWrapper.vue'
@@ -106,20 +106,20 @@ watchEffect(async () => {
   await updateStatus()
 })
 
-EventsOn('tailscale:status-changed', (currentStatus) => {
-    isOnline.value = currentStatus;
+Events.On('tailscale:status-changed', ({ data }) => {
+    isOnline.value = data;
 })
 
-EventsOn('window_changed', (info) => {
+Events.On('window_changed', ({ data: info }) => {
     const { fullscreen, maximised } = info
     onToggleFullscreen(fullscreen === true)
     onToggleMaximize(maximised)
 })
 
 onMounted(async () => {
-    const fullscreen = await WindowIsFullscreen()
+    const fullscreen = await Window.IsFullscreen()
     onToggleFullscreen(fullscreen === true)
-    const maximised = await WindowIsMaximised()
+    const maximised = await Window.IsMaximised()
     onToggleMaximize(maximised)
 })
 </script>
@@ -134,7 +134,7 @@ onMounted(async () => {
                 :style="{ height: data.toolbarHeight + 'px' }"
                 class="flex-box-h"
                 style="--wails-draggable: drag"
-                @dblclick="WindowToggleMaximise">
+                @dblclick="Window.ToggleMaximise">
                 <!-- title -->
                 <div
                     id="app-toolbar-title"

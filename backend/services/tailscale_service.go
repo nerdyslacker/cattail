@@ -16,11 +16,8 @@ import (
 	tsutils "cattail/backend/utils/ts"
 
 	"github.com/dgrr/tl"
-	"github.com/energye/systray"
 	"github.com/gen2brain/beeep"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"golang.design/x/clipboard"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"tailscale.com/client/local"
 	"tailscale.com/client/tailscale/apitype"
 	"tailscale.com/cmd/tailscale/cli"
@@ -28,19 +25,19 @@ import (
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
-	"tailscale.com/taildrop"
+	"tailscale.com/feature/taildrop"
 	"tailscale.com/types/key"
 )
 
 type tailScaleService struct {
-	ctx           context.Context
-	client        local.Client
-	fileMod       chan struct{}
-	initClipboard sync.Once
-	clipboardErr  error
-	traySvc       *trayService
-	sshSessions   map[string]*sshSession
-	sshMu         sync.Mutex
+	ctx         context.Context
+	app         *application.App
+	window      *application.WebviewWindow
+	client      local.Client
+	fileMod     chan struct{}
+	traySvc     *trayService
+	sshSessions map[string]*sshSession
+	sshMu       sync.Mutex
 }
 
 func TailScaleService() *tailScaleService {
@@ -69,7 +66,12 @@ func Notify(format string, args ...interface{}) {
 	beeep.Notify("Cattail", fmt.Sprintf(format, args...), iconPath)
 }
 
-func (tailSvc *tailScaleService) Startup(ctx context.Context) {
+func ConfigureTailScale(tailSvc *tailScaleService, app *application.App, window *application.WebviewWindow) {
+	tailSvc.app = app
+	tailSvc.window = window
+}
+
+func (tailSvc *tailScaleService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	tailSvc.ctx = ctx
 	tailSvc.fileMod = make(chan struct{}, 1)
 	tailSvc.sshSessions = make(map[string]*sshSession)
@@ -80,78 +82,28 @@ func (tailSvc *tailScaleService) Startup(ctx context.Context) {
 	go tailSvc.watchIPN()
 	// go tailSvc.pingPeers()
 
-	runtime.EventsOn(tailSvc.ctx, "file_upload", func(data ...interface{}) {
-		fmt.Println(data)
-	})
-	runtime.EventsOn(tailSvc.ctx, "wails:window:hide", func(optionalData ...interface{}) {
-		if tailSvc.traySvc != nil {
-			tailSvc.traySvc.isWindowHidden = true
-		}
-	})
-
-	// Init tray
-	go tailSvc.traySvc.Start(func() { tailSvc.initTray() })
+	tailSvc.initTray()
 
 	// Refresh status
 	tailSvc.Refresh()
+	return nil
 }
 
-func (tailSvc *tailScaleService) OnSecondInstanceLaunch(secondInstanceData options.SecondInstanceData) {
+func HandleSecondInstance(tailSvc *tailScaleService, secondInstanceData application.SecondInstanceData) {
 	secondInstanceArgs := secondInstanceData.Args
 
-	runtime.WindowUnminimise(tailSvc.ctx)
-	runtime.Show(tailSvc.ctx)
-	go runtime.EventsEmit(tailSvc.ctx, "launchArgs", secondInstanceArgs)
+	tailSvc.window.Restore()
+	tailSvc.window.Show()
+	tailSvc.window.Focus()
+	tailSvc.app.Event.Emit("launchArgs", secondInstanceArgs)
 }
 
 func (tailSvc *tailScaleService) initTray() {
 	online := tailSvc.GetStatus()
 
 	if tailSvc.traySvc == nil {
-		tailSvc.traySvc = TrayService(online)
+		tailSvc.traySvc = TrayService(tailSvc.app, tailSvc.window, online, tailSvc.Start, tailSvc.Stop)
 	}
-
-	tailSvc.setTrayActions()
-}
-
-func (tailSvc *tailScaleService) setTrayActions() {
-	ts := tailSvc.traySvc
-	ctx := tailSvc.ctx
-	online := tailSvc.GetStatus()
-
-	ts.ToggleStatusItem(online)
-
-	ts.statusMenuItem.Click(func() {
-		if ts.statusMenuItem.Checked() {
-			ts.statusMenuItem.Uncheck()
-			ts.statusMenuItem.SetTitle("Start")
-			tailSvc.Stop()
-		} else {
-			ts.statusMenuItem.Check()
-			ts.statusMenuItem.SetTitle("Stop")
-			tailSvc.Start()
-		}
-	})
-
-	ts.showMenuItem.Click(func() {
-		runtime.WindowShow(ctx)
-		ts.isWindowHidden = false
-	})
-
-	ts.quitMenuItem.Click(func() {
-		ts.Stop()
-		runtime.Quit(ctx)
-	})
-
-	systray.SetOnClick(func(menu systray.IMenu) {
-		if ts.isWindowHidden {
-			runtime.WindowShow(ctx)
-			ts.isWindowHidden = false
-		} else {
-			runtime.WindowHide(ctx)
-			ts.isWindowHidden = true
-		}
-	})
 }
 
 func (tailSvc *tailScaleService) PingPeers() {
@@ -215,12 +167,8 @@ func (tailSvc *tailScaleService) UploadFile(dnsName string) error {
 
 	peer := status.Peer[peers[i]]
 
-	filename, err := runtime.OpenFileDialog(tailSvc.ctx, runtime.OpenDialogOptions{
-		DefaultDirectory: func() string {
-			dir, _ := os.UserHomeDir()
-			return dir
-		}(),
-	})
+	home, _ := os.UserHomeDir()
+	filename, err := tailSvc.app.Dialog.OpenFile().SetDirectory(home).AttachToWindow(tailSvc.window).PromptForSingleSelection()
 	if err != nil {
 		return fmt.Errorf("select file: %w", err)
 	}
@@ -250,12 +198,8 @@ func (tailSvc *tailScaleService) UploadFile(dnsName string) error {
 }
 
 func (tailSvc *tailScaleService) AcceptFile(filename string) error {
-	dir, err := runtime.OpenDirectoryDialog(tailSvc.ctx, runtime.OpenDialogOptions{
-		DefaultDirectory: func() string {
-			dir, _ := os.UserHomeDir()
-			return dir
-		}(),
-	})
+	home, _ := os.UserHomeDir()
+	dir, err := tailSvc.app.Dialog.OpenFile().SetDirectory(home).CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(tailSvc.window).PromptForSingleSelection()
 	if err != nil {
 		return fmt.Errorf("select destination: %w", err)
 	}
@@ -334,7 +278,7 @@ func (tailSvc *tailScaleService) CurrentAccount() (string, error) {
 }
 
 func (tailSvc *tailScaleService) SetExitNode(dnsName string) error {
-	defer runtime.EventsEmit(tailSvc.ctx, "exit_node_connect")
+	defer tailSvc.app.Event.Emit("exit_node_connect")
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
 		return fmt.Errorf("get status: %w", err)
@@ -405,7 +349,7 @@ func exitNodeRoutes() []netip.Prefix {
 }
 
 func (tailSvc *tailScaleService) AdvertiseExitNode(dnsName string) error {
-	defer runtime.EventsEmit(tailSvc.ctx, "advertise_exit_node_done")
+	defer tailSvc.app.Event.Emit("advertise_exit_node_done")
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
 		return fmt.Errorf("get status: %w", err)
@@ -579,14 +523,10 @@ func (tailSvc *tailScaleService) SetControlURL(controlURL string) error {
 }
 
 func (tailSvc *tailScaleService) CopyClipboard(s string) error {
-	tailSvc.initClipboard.Do(func() {
-		tailSvc.clipboardErr = clipboard.Init()
-	})
-	if tailSvc.clipboardErr != nil {
-		return fmt.Errorf("initialize clipboard: %w", tailSvc.clipboardErr)
+	if !tailSvc.app.Clipboard.SetText(s) {
+		return fmt.Errorf("copy to clipboard")
 	}
 	log.Printf("Copying \"%s\" to the clipboard\n", s)
-	clipboard.Write(clipboard.FmtText, []byte(s))
 	return nil
 }
 
@@ -747,7 +687,7 @@ func (tailSvc *tailScaleService) UpdateStatus(previousOnlineStatus bool) bool {
 
 	if online != previousOnlineStatus {
 		tailSvc.traySvc.setStatus(online)
-		runtime.EventsEmit(tailSvc.ctx, "tailscale:status-changed", online)
+		tailSvc.app.Event.Emit("tailscale:status-changed", online)
 	}
 
 	tailSvc.traySvc.ToggleStatusItem(online)
@@ -773,26 +713,15 @@ func (tailSvc *tailScaleService) Start() error {
 		}
 		status.Prefs = prefs
 		if !status.OperatorIsCurrent() {
-			_, err := runtime.MessageDialog(tailSvc.ctx, runtime.MessageDialogOptions{
-				Type:    runtime.ErrorDialog,
-				Title:   "Tailscale Operator Required",
-				Message: "Run sudo tailscale set --operator=$USER, then try again.",
-			})
-			return err
+			tailSvc.app.Dialog.Error().SetTitle("Tailscale Operator Required").SetMessage("Run sudo tailscale set --operator=$USER, then try again.").AttachToWindow(tailSvc.window).Show()
+			return nil
 		}
-		result, err := runtime.MessageDialog(tailSvc.ctx, runtime.MessageDialogOptions{
-			Type:          runtime.QuestionDialog,
-			Title:         "Login Required",
-			Message:       "Open a browser to authenticate with Tailscale?",
-			DefaultButton: "Yes",
-			CancelButton:  "No",
-		})
-
-		if err != nil {
-			return err
-		}
-
-		if result == "Yes" {
+		confirmed := false
+		dialog := tailSvc.app.Dialog.Question().SetTitle("Login Required").SetMessage("Open a browser to authenticate with Tailscale?").AttachToWindow(tailSvc.window)
+		dialog.AddButton("Yes").SetAsDefault().OnClick(func() { confirmed = true })
+		dialog.AddButton("No").SetAsCancel()
+		dialog.Show()
+		if confirmed {
 			return tailSvc.handleTailscaleLogin()
 		}
 
@@ -862,7 +791,7 @@ func (tailSvc *tailScaleService) watchFiles() {
 				Notify("File %s available", file.Name)
 			}
 
-			runtime.EventsEmit(tailSvc.ctx, "update_files")
+			tailSvc.app.Event.Emit("update_files")
 		}
 	}
 }
@@ -889,13 +818,13 @@ func (tailSvc *tailScaleService) watchIPN() {
 
 			if not.State != nil {
 				if *not.State == ipn.Running {
-					runtime.EventsEmit(tailSvc.ctx, "app_running")
+					tailSvc.app.Event.Emit("app_running")
 				} else {
-					runtime.EventsEmit(tailSvc.ctx, "app_not_running")
+					tailSvc.app.Event.Emit("app_not_running")
 				}
 			}
 
-			runtime.EventsEmit(tailSvc.ctx, "update_all")
+			tailSvc.app.Event.Emit("update_all")
 
 			log.Printf("IPN bus update: %v\n", not)
 		}
@@ -943,7 +872,7 @@ func (tailSvc *tailScaleService) handleTailscaleLogin() error {
 
 	select {
 	case authURL := <-authURLChan:
-		runtime.BrowserOpenURL(tailSvc.ctx, authURL)
+		tailSvc.app.Browser.OpenURL(authURL)
 		return nil
 	case err := <-errChan:
 		return err

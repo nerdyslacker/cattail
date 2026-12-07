@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 // import { endsWith, get, isEmpty, map, now, size } from 'lodash'
-import { EventsEmit, EventsOnce } from 'wailsjs/runtime'
+import { Events } from '@wailsio/runtime'
 import {
     Accounts,
     CopyClipboard,
@@ -26,7 +26,7 @@ import {
     Stop,
     GetStatus,
     UpdateStatus,
-} from 'wailsjs/go/services/tailScaleService.js'
+} from 'bindings/tailscaleservice.js'
 // import humanizeDuration from 'humanize-duration'
 
 const useTailScaleStore = defineStore('tailScaleStore', {
@@ -81,14 +81,14 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         },
         async setExitNode(event) {
             event.target.disabled = true
-            EventsOnce('exit_node_connect', () => {
+            Events.Once('exit_node_connect', () => {
                 event.target.disabled = false
             })
             await SetExitNode(this.selectedPeer.dns_name)
         },
         async advertiseExitNode(event) {
             event.target.disabled = true
-            EventsOnce('advertise_exit_node_done', async () => {
+            Events.Once('advertise_exit_node_done', async () => {
                 event.target.disabled = false
                 this.self = await Self()
             })

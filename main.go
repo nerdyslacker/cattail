@@ -3,18 +3,14 @@ package main
 import (
 	"cattail/backend/consts"
 	"cattail/backend/services"
-	"context"
+	"crypto/sha256"
 	"embed"
+	"log"
 	"os"
 	"runtime"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/linux"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
-	runtime2 "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -26,87 +22,88 @@ var icon []byte
 var version = "0.0.0"
 
 func main() {
-	// Create an instance of the app structure
 	tailSvc := services.TailScaleService()
 	sysSvc := services.System()
 	prefSvc := services.Preferences()
 	prefSvc.SetAppVersion(version)
-	windowWidth, windowHeight, maximised := prefSvc.GetWindowSize()
-	windowStartState := options.Normal
+	width, height, maximised := prefSvc.GetWindowSize()
+	startState := application.WindowStateNormal
 	if maximised {
-		windowStartState = options.Maximised
+		startState = application.WindowStateMaximised
 	}
 
 	if runtime.GOOS == "linux" {
 		_ = os.Setenv("GDK_BACKEND", "x11")
 	}
 
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:                    "Cattail",
-		Width:                    windowWidth,
-		Height:                   windowHeight,
-		MinWidth:                 consts.DEFAULT_WINDOW_WIDTH,
-		MinHeight:                consts.DEFAULT_WINDOW_HEIGHT,
-		// MaxWidth:                 consts.DEFAULT_WINDOW_WIDTH,
-		// MaxHeight:                consts.DEFAULT_WINDOW_HEIGHT,
-		WindowStartState:         windowStartState,
-		Frameless:                runtime.GOOS != "darwin",
-		EnableDefaultContextMenu: true,
-		HideWindowOnClose:        true,
-		DisableResize:            false,
-		StartHidden:              true,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	app := application.New(application.Options{
+		Name:        "Cattail",
+		Description: "Tailscale desktop client",
+		Icon:        icon,
+		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Services: []application.Service{
+			application.NewService(sysSvc),
+			application.NewService(prefSvc),
+			application.NewService(tailSvc),
 		},
-		BackgroundColour: options.NewRGBA(27, 38, 54, 0),
-		OnStartup: func(ctx context.Context) {
-			sysSvc.Start(ctx, version)
-			tailSvc.Startup(ctx)
-		},
-		OnDomReady: func(ctx context.Context) {
-			x, y := prefSvc.GetWindowPosition(ctx)
-			runtime2.WindowSetPosition(ctx, x, y)
-			// runtime2.WindowShow(ctx)
-		},
-		OnBeforeClose: func(ctx context.Context) (prevent bool) {
-			x, y := runtime2.WindowGetPosition(ctx)
-			prefSvc.SaveWindowPosition(x, y)
-			return false
-		},
-		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               "db1301ad-7f4f-4814-a513-f068c93a617b",
-			OnSecondInstanceLaunch: tailSvc.OnSecondInstanceLaunch,
-		},
-		Bind: []interface{}{
-			sysSvc,
-			prefSvc,
-			tailSvc,
-		},
-		Mac: &mac.Options{
-			TitleBar: mac.TitleBarHiddenInset(),
-			About: &mac.AboutInfo{
-				Title:   "Cattail " + version,
-				Message: "",
-				Icon:    icon,
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID:      "db1301ad-7f4f-4814-a513-f068c93a617b",
+			EncryptionKey: sha256.Sum256([]byte("db1301ad-7f4f-4814-a513-f068c93a617b")),
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				services.HandleSecondInstance(tailSvc, data)
 			},
-			WebviewIsTransparent: false,
-			WindowIsTranslucent:  true,
 		},
-		Windows: &windows.Options{
-			WebviewIsTransparent:              true,
-			WindowIsTranslucent:               true,
-			DisableFramelessWindowDecorations: true,
+		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
+		Linux: application.LinuxOptions{
+			DisableQuitOnLastWindowClosed: true,
+			ProgramName:                   "Cattail",
+			ApplicationID:                 "com.cattail.Cattail",
 		},
-		Linux: &linux.Options{
-			ProgramName:         "Cattail",
+	})
+
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "Cattail",
+		Width:            width,
+		Height:           height,
+		MinWidth:         consts.DEFAULT_WINDOW_WIDTH,
+		MinHeight:        consts.DEFAULT_WINDOW_HEIGHT,
+		StartState:       startState,
+		Frameless:        runtime.GOOS != "darwin",
+		Hidden:           true,
+		BackgroundType:   application.BackgroundTypeTranslucent,
+		BackgroundColour: application.NewRGBA(27, 38, 54, 0),
+		Permissions: map[application.PermissionType]application.Permission{
+			application.PermissionMicrophone:    application.PermissionDeny,
+			application.PermissionCamera:        application.PermissionDeny,
+			application.PermissionGeolocation:   application.PermissionDeny,
+			application.PermissionNotifications: application.PermissionDeny,
+			application.PermissionClipboardRead: application.PermissionDeny,
+		},
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
+			Backdrop: application.MacBackdropTranslucent,
+		},
+		Windows: application.WindowsWindow{DisableFramelessWindowDecorations: true},
+		Linux: application.LinuxWindow{
 			Icon:                icon,
-			WebviewGpuPolicy:    linux.WebviewGpuPolicyOnDemand,
+			WebviewGpuPolicy:    application.WebviewGpuPolicyOnDemand,
 			WindowIsTranslucent: true,
 		},
 	})
 
-	if err != nil {
-		println("Error:", err.Error())
+	services.ConfigurePreferences(prefSvc, window)
+	services.StartSystem(sysSvc, app, window, version)
+	services.ConfigureTailScale(tailSvc, app, window)
+	x, y := prefSvc.GetWindowPosition()
+	window.SetPosition(x, y)
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		x, y := window.Position()
+		prefSvc.SaveWindowPosition(x, y)
+		window.Hide()
+		event.Cancel()
+	})
+
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
 	}
 }

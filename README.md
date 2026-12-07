@@ -47,10 +47,10 @@
 # Installation
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
+go install github.com/wailsapp/wails/v3/cmd/wails3@latest
 git clone https://github.com/nerdyslacker/cattail
 cd cattail
-make install
+wails3 build
 ```
 
 or download the binary from [Releases](https://github.com/nerdyslacker/cattail/releases) page.

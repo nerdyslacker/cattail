@@ -6,7 +6,6 @@ import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 import Components from 'unplugin-vue-components/vite'
 
 const rootPath = new URL('.', import.meta.url).pathname
-// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
       vue(),
@@ -26,7 +25,7 @@ export default defineConfig({
       alias: {
           '@': rootPath + 'src',
           stores: rootPath + 'src/stores',
-          wailsjs: rootPath + 'wailsjs',
+          bindings: rootPath + 'bindings/cattail/backend/services',
       },
   },
 })

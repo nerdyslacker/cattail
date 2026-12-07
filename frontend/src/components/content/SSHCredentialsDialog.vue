@@ -2,8 +2,8 @@
 import { ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'
 import useTailScaleStore from '../../stores/tailscale.js'
-import { BrowsePrivateKey } from 'wailsjs/go/services/tailScaleService'
-import { GetSSHCredential, SaveSSHCredential } from 'wailsjs/go/services/preferencesService'
+import { BrowsePrivateKey } from 'bindings/tailscaleservice.js'
+import { GetSSHCredential, SaveSSHCredential } from 'bindings/preferencesservice.js'
 
 const props = defineProps({
   show: { type: Boolean, default: false },
