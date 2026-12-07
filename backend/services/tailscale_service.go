@@ -21,11 +21,11 @@ import (
 	"tailscale.com/client/local"
 	"tailscale.com/client/tailscale/apitype"
 	"tailscale.com/cmd/tailscale/cli"
+	"tailscale.com/feature/taildrop"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
-	"tailscale.com/feature/taildrop"
 	"tailscale.com/types/key"
 )
 
@@ -881,6 +881,17 @@ func (tailSvc *tailScaleService) handleTailscaleLogin() error {
 
 func convertPeer(status *ipnstate.PeerStatus, prefs *ipn.Prefs) types.Peer {
 	peerName, _ := splitPeerNamespace(status.DNSName)
+	var lastHandshake *time.Time
+	var rxBytes, txBytes *int64
+	if !status.LastHandshake.IsZero() {
+		lastHandshake = &status.LastHandshake
+	}
+	if status.RxBytes > 0 {
+		rxBytes = &status.RxBytes
+	}
+	if status.TxBytes > 0 {
+		txBytes = &status.TxBytes
+	}
 	return types.Peer{
 		ID:             string(status.ID),
 		DNSName:        status.DNSName,
@@ -893,6 +904,9 @@ func convertPeer(status *ipnstate.PeerStatus, prefs *ipn.Prefs) types.Peer {
 		Created:        status.Created,
 		LastSeen:       status.LastSeen,
 		LastWrite:      status.LastWrite,
+		LastHandshake:  lastHandshake,
+		RxBytes:        rxBytes,
+		TxBytes:        txBytes,
 		Routes: func() []string {
 			if status.PrimaryRoutes == nil {
 				return nil

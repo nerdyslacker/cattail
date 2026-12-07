@@ -80,13 +80,14 @@ const namespaces = computed(() => {
                 <n-input
                     ref="searchInput"
                     v-model:value="search"
+                    class="peer-search"
                     aria-label="Search peers"
                     clearable
                     placeholder="Search peers"
                 />
-                <n-flex align="center" justify="space-between">
-                    <span>Show offline</span>
-                    <n-switch v-model:value="showOffline" aria-label="Show offline peers" />
+                <n-flex class="offline-filter" align="center" :wrap="false">
+                    <span>Show all</span>
+                    <n-switch v-model:value="showOffline" aria-label="Show all peers" />
                 </n-flex>
             </div>
 
@@ -183,9 +184,20 @@ const namespaces = computed(() => {
 }
 
 .peer-controls {
-    display: grid;
+    display: flex;
+    align-items: center;
     gap: 8px;
     padding: 12px;
+}
+
+.peer-search {
+    flex: 1;
+    min-width: 0;
+}
+
+.offline-filter {
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .nav-pane-top {

@@ -256,6 +256,27 @@ export class Peer {
              */
             this["last_write"] = "0001-01-01T00:00:00.000Z";
         }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | null | undefined}
+             */
+            this["last_handshake"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {number | null | undefined}
+             */
+            this["rx_bytes"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {number | null | undefined}
+             */
+            this["tx_bytes"] = undefined;
+        }
 
         Object.assign(this, $$source);
     }

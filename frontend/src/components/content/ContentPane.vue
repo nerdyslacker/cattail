@@ -74,6 +74,15 @@ const dataTableInstRef = ref(null)
  
 const selected_peer = computed(() => tailScaleStore.selectedPeer)
 
+const formatTimestamp = value => {
+  const date = new Date(value)
+  return value && !Number.isNaN(date.getTime()) && date.getUTCFullYear() > 1
+    ? tailScaleStore.dateDiff(value)
+    : 'Unknown'
+}
+
+const formatBytes = value => value == null ? 'Unknown' : tailScaleStore.humanFileSize(value)
+
 const onToggleSetExitNode = async (event) => {
   await tailScaleStore.setExitNode(event);
   selected_peer.value.exit_node = !selected_peer.value.exit_node;
@@ -246,7 +255,7 @@ const saveControlURL = async () => {
                     </n-button>
                   </template>
                   <n-thing style="text-align: right;">
-                    {{ tailScaleStore.dateDiff(selected_peer.created_at) }}
+                    {{ formatTimestamp(selected_peer.created_at) }}
                   </n-thing>
                 </n-list-item>
                 <n-list-item>
@@ -260,7 +269,7 @@ const saveControlURL = async () => {
                   </template>
                   <n-thing style="text-align: right;">
                     {{ selected_peer.dns_name === tailScaleStore.self.dns_name || selected_peer.online ? "now" :
-            tailScaleStore.dateDiff(selected_peer.last_seen) }}
+            formatTimestamp(selected_peer.last_seen) }}
                   </n-thing>
                 </n-list-item>                
                 <n-list-item>
@@ -273,7 +282,31 @@ const saveControlURL = async () => {
                     </n-button>
                   </template>
                   <n-thing style="text-align: right;">
-                    {{ new Date(selected_peer.last_write).getUTCFullYear() != 1 ? tailScaleStore.dateDiff(selected_peer.last_write) : '-'  }}
+                    {{ formatTimestamp(selected_peer.last_write) }}
+                  </n-thing>
+                </n-list-item>
+                <n-list-item>
+                  <template #prefix>
+                    <n-tag>Last handshake </n-tag>
+                  </template>
+                  <n-thing style="text-align: right;">
+                    {{ formatTimestamp(selected_peer.last_handshake) }}
+                  </n-thing>
+                </n-list-item>
+                <n-list-item>
+                  <template #prefix>
+                    <n-tag>Received </n-tag>
+                  </template>
+                  <n-thing style="text-align: right;">
+                    {{ formatBytes(selected_peer.rx_bytes) }}
+                  </n-thing>
+                </n-list-item>
+                <n-list-item>
+                  <template #prefix>
+                    <n-tag>Sent </n-tag>
+                  </template>
+                  <n-thing style="text-align: right;">
+                    {{ formatBytes(selected_peer.tx_bytes) }}
                   </n-thing>
                 </n-list-item>
                 <n-list-item>
