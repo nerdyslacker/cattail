@@ -105,10 +105,20 @@ func HandleSecondInstance(tailSvc *tailScaleService, secondInstanceData applicat
 }
 
 func (tailSvc *tailScaleService) initTray() {
-	online := tailSvc.GetStatus()
-
 	if tailSvc.traySvc == nil {
-		tailSvc.traySvc = TrayService(tailSvc.app, tailSvc.window, online, tailSvc.Start, tailSvc.Stop)
+		state := tailSvc.currentTrayState()
+		tailSvc.traySvc = TrayService(tailSvc.app, tailSvc.window, state, trayCallbacks{
+			setOnline: func(enabled bool) error {
+				if enabled {
+					return tailSvc.Start()
+				}
+				return tailSvc.Stop()
+			},
+			setExitNode:   tailSvc.setUseExitNode,
+			copyAddress:   tailSvc.CopyClipboard,
+			switchProfile: tailSvc.switchProfile,
+			refresh:       tailSvc.refreshTray,
+		})
 	}
 }
 
@@ -770,13 +780,45 @@ func (tailSvc *tailScaleService) SwitchTo(account string) error {
 		return fmt.Errorf("account %q not found", account)
 	}
 
-	log.Printf("Profile %s", all[0].ID)
-	if err := tailSvc.client.SwitchProfile(tailSvc.ctx, all[0].ID); err != nil {
+	return tailSvc.switchProfile(all[0].ID, all[0].Name)
+}
+
+func (tailSvc *tailScaleService) switchProfile(id ipn.ProfileID, name string) error {
+	log.Printf("Profile %s", id)
+	if err := tailSvc.client.SwitchProfile(tailSvc.ctx, id); err != nil {
 		return fmt.Errorf("switch account: %w", err)
 	}
-
-	Notify("Switched to account: %s", account)
+	Notify("Switched to account: %s", name)
 	return nil
+}
+
+func (tailSvc *tailScaleService) setUseExitNode(enabled bool) error {
+	if err := tailSvc.client.SetUseExitNode(tailSvc.ctx, enabled); err != nil {
+		return fmt.Errorf("set exit-node use: %w", err)
+	}
+	return nil
+}
+
+func (tailSvc *tailScaleService) currentTrayState() trayState {
+	status, err := tailSvc.client.Status(tailSvc.ctx)
+	if err != nil {
+		log.Printf("get tray status: %v", err)
+		return trayState{}
+	}
+	current, profiles, err := tailSvc.client.ProfileStatus(tailSvc.ctx)
+	if err != nil {
+		log.Printf("get tray profiles: %v", err)
+		return deriveTrayState(status, ipn.LoginProfile{}, nil)
+	}
+	return deriveTrayState(status, current, profiles)
+}
+
+func (tailSvc *tailScaleService) refreshTray() {
+	state := tailSvc.currentTrayState()
+	if tailSvc.traySvc != nil {
+		tailSvc.traySvc.Update(state)
+	}
+	tailSvc.app.Event.Emit("tailscale:status-changed", state.online)
 }
 
 func (tailSvc *tailScaleService) GetStatus() bool {
@@ -803,14 +845,14 @@ func (tailSvc *tailScaleService) UpdateStatus(previousOnlineStatus bool) bool {
 		return false
 	}
 
-	online := tailSvc.GetStatus()
+	state := tailSvc.currentTrayState()
+	online := state.online
 
 	if online != previousOnlineStatus {
-		tailSvc.traySvc.setStatus(online)
 		tailSvc.app.Event.Emit("tailscale:status-changed", online)
 	}
 
-	tailSvc.traySvc.ToggleStatusItem(online)
+	tailSvc.traySvc.Update(state)
 
 	return online
 }
