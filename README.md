@@ -24,25 +24,31 @@
 # Features
 
 - [x] Account switching
-- [x] Detailed peer information
-- [x] Tray menu for quick access
-- [x] Copying of IP addresses/DNS name
-- [ ] Pinging of peers
-- [x] Set control URL
-- [ ] Adding tags
-- [x] Exit node management
-- [x] Allow LAN access
-- [x] Accept routes
-- [x] Run SSH
-- [x] Advertise routes
-- [x] Toggle tailscale status
-- [ ] Toggle taildrop status and change path
-- [x] Sending files
-- [x] Receiving files
-- [x] Notification on tailscale status change
-- [ ] Notification on peer addition/removal
-- [ ] Monitoring traffic
-- [x] Tailscale and direct SSH options inside app
+- [x] Peer search and online/offline filtering
+- [x] Peer details with timestamps, Tailscale ID, addresses, and traffic totals
+- [x] Copying hostnames, DNS names, Tailscale IDs, and IP addresses
+- [x] Tailscale and direct SSH sessions with saved per-peer connection settings
+- [x] Taildrop sending for multiple files and directories
+- [x] Taildrop receiving with an optional auto-save directory
+- [x] Exit-node management with previous and recommended selection modes
+- [x] Exit-node and subnet-route advertisement
+- [x] Accept routes, Accept DNS, and Allow LAN access controls
+- [x] Tailscale SSH server control
+- [x] Tailscale connect/disconnect control
+- [x] Custom Tailscale or Headscale control URL
+- [x] On-demand network checks with DERP latency results
+- [x] Tray controls for connection state, accounts, addresses, and exit nodes
+- [x] Desktop notifications for Tailscale actions and Taildrop transfers
+- [x] Light, dark, and preset themes with font and title-bar settings
+- [x] Single-instance application behavior
+- [ ] Mullvad exit-node browsing by country and city
+- [ ] Peer tags, public keys, locations, and primary routes
+- [ ] Peer ping with latency and direct/DERP path history
+- [ ] Advanced Tailscale security, firewall, and management settings
+- [ ] Configurable refresh, startup, and tray behavior
+- [ ] Notifications when peers join or leave the tailnet
+- [ ] Live traffic speed graphs
+- [ ] Full UI internationalization
 
 # Installation
 
