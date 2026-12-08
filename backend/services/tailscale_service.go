@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -24,9 +25,13 @@ import (
 	"tailscale.com/feature/taildrop"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/net/netcheck"
+	"tailscale.com/net/netmon"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
+	"tailscale.com/types/logger"
+	"tailscale.com/types/opt"
 )
 
 type tailScaleService struct {
@@ -38,6 +43,7 @@ type tailScaleService struct {
 	traySvc     *trayService
 	sshSessions map[string]*sshSession
 	sshMu       sync.Mutex
+	netcheckMu  sync.Mutex
 }
 
 func TailScaleService() *tailScaleService {
@@ -501,6 +507,95 @@ func (tailSvc *tailScaleService) AcceptDNS(accept bool) error {
 	}
 
 	return nil
+}
+
+func optionalBool(value opt.Bool) *bool {
+	result, ok := value.Get()
+	if !ok {
+		return nil
+	}
+	return &result
+}
+
+func derpRegionName(derpMap *tailcfg.DERPMap, id tailcfg.DERPRegionID) string {
+	if derpMap != nil {
+		if region := derpMap.Regions[id]; region != nil {
+			return region.RegionName
+		}
+	}
+	return fmt.Sprintf("DERP %d", id)
+}
+
+func networkCheckResult(report *netcheck.Report, derpMap *tailcfg.DERPMap) types.NetworkCheck {
+	if report == nil {
+		return types.NetworkCheck{}
+	}
+
+	type regionLatency struct {
+		id      tailcfg.DERPRegionID
+		latency time.Duration
+	}
+	latencies := make([]regionLatency, 0, len(report.RegionLatency))
+	for id, latency := range report.RegionLatency {
+		latencies = append(latencies, regionLatency{id: id, latency: latency})
+	}
+	sort.Slice(latencies, func(i, j int) bool {
+		if latencies[i].latency == latencies[j].latency {
+			return latencies[i].id < latencies[j].id
+		}
+		return latencies[i].latency < latencies[j].latency
+	})
+
+	result := types.NetworkCheck{
+		RanAt:         report.Now,
+		UDP:           report.UDP,
+		IPv4:          report.IPv4,
+		IPv6:          report.IPv6,
+		UPnP:          optionalBool(report.UPnP),
+		PMP:           optionalBool(report.PMP),
+		PCP:           optionalBool(report.PCP),
+		CaptivePortal: optionalBool(report.CaptivePortal),
+		PreferredDERP: derpRegionName(derpMap, report.PreferredDERP),
+		DERPLatencies: make([]types.NetworkCheckLatency, 0, len(latencies)),
+	}
+	if report.GlobalV4.IsValid() {
+		result.IPv4Address = report.GlobalV4.String()
+	}
+	if report.GlobalV6.IsValid() {
+		result.IPv6Address = report.GlobalV6.String()
+	}
+	for _, latency := range latencies {
+		result.DERPLatencies = append(result.DERPLatencies, types.NetworkCheckLatency{
+			Region:  derpRegionName(derpMap, latency.id),
+			Latency: latency.latency.String(),
+		})
+	}
+	return result
+}
+
+func (tailSvc *tailScaleService) NetworkCheck() (types.NetworkCheck, error) {
+	if !tailSvc.netcheckMu.TryLock() {
+		return types.NetworkCheck{}, fmt.Errorf("network check already running")
+	}
+	defer tailSvc.netcheckMu.Unlock()
+
+	ctx, cancel := context.WithTimeout(tailSvc.ctx, 10*time.Second)
+	defer cancel()
+
+	client := netcheck.Client{NetMon: netmon.NewStatic(), Logf: logger.Discard}
+	if err := client.Standalone(ctx, ""); err != nil {
+		return types.NetworkCheck{}, fmt.Errorf("start network check: %w", err)
+	}
+	derpMap, err := tailSvc.client.CurrentDERPMap(ctx)
+	if err != nil {
+		return types.NetworkCheck{}, fmt.Errorf("get DERP map: %w", err)
+	}
+	client.MakeNextReportFull()
+	report, err := client.GetReport(ctx, derpMap, nil)
+	if err != nil {
+		return types.NetworkCheck{}, fmt.Errorf("run network check: %w", err)
+	}
+	return networkCheckResult(report, derpMap), nil
 }
 
 func (tailSvc *tailScaleService) RunSSH(run bool) error {

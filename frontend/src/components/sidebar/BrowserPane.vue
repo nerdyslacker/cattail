@@ -183,6 +183,12 @@ const namespaces = computed(() => {
     min-height: 0;
 }
 
+.nav-pane-inner :deep(.n-list),
+.nav-pane-inner :deep(.n-list-item),
+.nav-pane-inner :deep(.n-list-item:hover) {
+    border-radius: 0 !important;
+}
+
 .peer-controls {
     display: flex;
     align-items: center;

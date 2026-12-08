@@ -99,6 +99,17 @@ const formatTimestamp = value => {
 }
 
 const formatBytes = value => value == null ? 'Unknown' : tailScaleStore.humanFileSize(value)
+const networkCheck = computed(() => tailScaleStore.networkCheck)
+const formatCheck = value => value == null ? 'Unknown' : value ? 'Yes' : 'No'
+const formatIPCheck = (available, address) => available ? address || 'Available' : 'Unavailable'
+
+const runNetworkCheck = async () => {
+  try {
+    await tailScaleStore.runNetworkCheck()
+  } catch (e) {
+    message.error('Network check failed: ' + e)
+  }
+}
 
 const onToggleSetExitNode = async (event) => {
   await tailScaleStore.setExitNode(event);
@@ -295,6 +306,53 @@ const handleTabClose = (tabName) => {
                   </n-button>
                 </n-flex>
               </n-space>
+            </n-card>
+            <n-card v-if="selected_peer.dns_name === tailScaleStore.self.dns_name" title="Network Check" size="small">
+              <template #header-extra>
+                <n-button size="small" :loading="tailScaleStore.networkCheckRunning"
+                  :disabled="tailScaleStore.networkCheckRunning" @click="runNetworkCheck">
+                  Run check
+                </n-button>
+              </template>
+              <n-text v-if="networkCheck == null" depth="3">Not run yet</n-text>
+              <n-descriptions v-else class="network-check" :column="detailsColumns" label-placement="left" bordered
+                size="small">
+                <n-descriptions-item label="Last run">
+                  <div class="detail-value">{{ new Date(networkCheck.ran_at).toLocaleString() }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="UDP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.udp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="IPv4">
+                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv4, networkCheck.ipv4_address) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="IPv6">
+                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv6, networkCheck.ipv6_address) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="UPnP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.upnp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="PMP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.pmp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="PCP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.pcp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Captive portal">
+                  <div class="detail-value">{{ formatCheck(networkCheck.captive_portal) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Preferred DERP" :span="detailsColumns">
+                  <div class="detail-value">{{ networkCheck.preferred_derp }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="DERP latencies" :span="detailsColumns">
+                  <n-flex class="latency-list" :size="6" justify="end">
+                    <n-tag v-for="item in networkCheck.derp_latencies" :key="item.region" size="small">
+                      {{ item.region }} · {{ item.latency }}
+                    </n-tag>
+                    <n-text v-if="networkCheck.derp_latencies.length === 0" depth="3">Unavailable</n-text>
+                  </n-flex>
+                </n-descriptions-item>
+              </n-descriptions>
             </n-card>
             <n-card title="Options" size="small">
               <n-list hoverable>
@@ -500,6 +558,16 @@ const handleTabClose = (tabName) => {
 }
 
 .address-list {
+  width: 100%;
+}
+
+.network-check {
+  :deep(.n-descriptions-table-header) {
+    width: 7.5rem;
+  }
+}
+
+.latency-list {
   width: 100%;
 }
 </style>

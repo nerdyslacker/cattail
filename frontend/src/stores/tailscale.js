@@ -19,6 +19,7 @@ import {
     AcceptRoutes,
     AcceptDNS,
     RunSSH,
+    NetworkCheck,
     SetControlURL,
     ConnectTailscaleSSH,
     ConnectDirectSSH,
@@ -41,6 +42,8 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         appRunning: true,
         timer: null,
         sshSessions: [],
+        networkCheck: null,
+        networkCheckRunning: false,
     }),
     actions: {
         async load() {
@@ -109,6 +112,17 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         },
         async runSSH(run) {
             await RunSSH(run)
+        },
+        async runNetworkCheck() {
+            if (this.networkCheckRunning) {
+                return
+            }
+            this.networkCheckRunning = true
+            try {
+                this.networkCheck = await NetworkCheck()
+            } finally {
+                this.networkCheckRunning = false
+            }
         },
         async setControlURL(controlURL) {
             await SetControlURL(controlURL)

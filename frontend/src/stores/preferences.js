@@ -29,7 +29,7 @@ const usePreferencesStore = defineStore('preferences', {
             windowWidth: 0,
             windowHeight: 0,
             windowMaximised: false,
-            nativeTitlebar: false,
+            nativeTitlebar: true,
         },
         general: {
             theme: 'auto',

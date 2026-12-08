@@ -21,9 +21,10 @@ type SSHCredential struct {
 func NewPreferences() Preferences {
 	return Preferences{
 		Behavior: PreferencesBehavior{
-			AsideWidth:   consts.DEFAULT_ASIDE_WIDTH,
-			WindowWidth:  consts.DEFAULT_WINDOW_WIDTH,
-			WindowHeight: consts.DEFAULT_WINDOW_HEIGHT,
+			AsideWidth:     consts.DEFAULT_ASIDE_WIDTH,
+			WindowWidth:    consts.DEFAULT_WINDOW_WIDTH,
+			WindowHeight:   consts.DEFAULT_WINDOW_HEIGHT,
+			NativeTitlebar: true,
 		},
 		General: PreferencesGeneral{
 			Theme:        "auto",

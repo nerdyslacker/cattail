@@ -38,3 +38,23 @@ type File struct {
 	Name string `json:"name"`
 	Size int64  `json:"size"`
 }
+
+type NetworkCheck struct {
+	RanAt         time.Time             `json:"ran_at"`
+	UDP           bool                  `json:"udp"`
+	IPv4          bool                  `json:"ipv4"`
+	IPv4Address   string                `json:"ipv4_address"`
+	IPv6          bool                  `json:"ipv6"`
+	IPv6Address   string                `json:"ipv6_address"`
+	UPnP          *bool                 `json:"upnp"`
+	PMP           *bool                 `json:"pmp"`
+	PCP           *bool                 `json:"pcp"`
+	CaptivePortal *bool                 `json:"captive_portal"`
+	PreferredDERP string                `json:"preferred_derp"`
+	DERPLatencies []NetworkCheckLatency `json:"derp_latencies"`
+}
+
+type NetworkCheckLatency struct {
+	Region  string `json:"region"`
+	Latency string `json:"latency"`
+}

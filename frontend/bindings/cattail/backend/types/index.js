@@ -6,6 +6,8 @@ export {
     File,
     JSResp,
     Namespace,
+    NetworkCheck,
+    NetworkCheckLatency,
     Peer,
     Preferences,
     PreferencesBehavior,

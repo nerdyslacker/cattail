@@ -143,6 +143,15 @@ export function Namespaces() {
 }
 
 /**
+ * @returns {$CancellablePromise<types$0.NetworkCheck>}
+ */
+export function NetworkCheck() {
+    return $Call.ByID(1092384200).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType5($result);
+    }));
+}
+
+/**
  * @returns {$CancellablePromise<void>}
  */
 export function PingPeers() {
@@ -187,7 +196,7 @@ export function RunSSH(run) {
  */
 export function Self() {
     return $Call.ByID(3047749604).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -260,4 +269,5 @@ const $$createType1 = types$0.File.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = types$0.Namespace.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = types$0.Peer.createFrom;
+const $$createType5 = types$0.NetworkCheck.createFrom;
+const $$createType6 = types$0.Peer.createFrom;

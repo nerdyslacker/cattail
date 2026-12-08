@@ -122,6 +122,150 @@ export class Namespace {
     }
 }
 
+export class NetworkCheck {
+    /**
+     * Creates a new NetworkCheck instance.
+     * @param {Partial<NetworkCheck>} [$$source = {}] - The source object to create the NetworkCheck.
+     */
+    constructor($$source = {}) {
+        if (!("ran_at" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["ran_at"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("udp" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["udp"] = false;
+        }
+        if (!("ipv4" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["ipv4"] = false;
+        }
+        if (!("ipv4_address" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["ipv4_address"] = "";
+        }
+        if (!("ipv6" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["ipv6"] = false;
+        }
+        if (!("ipv6_address" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["ipv6_address"] = "";
+        }
+        if (!("upnp" in $$source)) {
+            /**
+             * @member
+             * @type {boolean | null}
+             */
+            this["upnp"] = null;
+        }
+        if (!("pmp" in $$source)) {
+            /**
+             * @member
+             * @type {boolean | null}
+             */
+            this["pmp"] = null;
+        }
+        if (!("pcp" in $$source)) {
+            /**
+             * @member
+             * @type {boolean | null}
+             */
+            this["pcp"] = null;
+        }
+        if (!("captive_portal" in $$source)) {
+            /**
+             * @member
+             * @type {boolean | null}
+             */
+            this["captive_portal"] = null;
+        }
+        if (!("preferred_derp" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["preferred_derp"] = "";
+        }
+        if (!("derp_latencies" in $$source)) {
+            /**
+             * @member
+             * @type {NetworkCheckLatency[]}
+             */
+            this["derp_latencies"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NetworkCheck instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {NetworkCheck}
+     */
+    static createFrom($$source = {}) {
+        const $$createField11_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("derp_latencies" in $$parsedSource) {
+            $$parsedSource["derp_latencies"] = $$createField11_0($$parsedSource["derp_latencies"]);
+        }
+        return new NetworkCheck(/** @type {Partial<NetworkCheck>} */($$parsedSource));
+    }
+}
+
+export class NetworkCheckLatency {
+    /**
+     * Creates a new NetworkCheckLatency instance.
+     * @param {Partial<NetworkCheckLatency>} [$$source = {}] - The source object to create the NetworkCheckLatency.
+     */
+    constructor($$source = {}) {
+        if (!("region" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["region"] = "";
+        }
+        if (!("latency" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["latency"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NetworkCheckLatency instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {NetworkCheckLatency}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new NetworkCheckLatency(/** @type {Partial<NetworkCheckLatency>} */($$parsedSource));
+    }
+}
+
 export class Peer {
     /**
      * Creates a new Peer instance.
@@ -294,11 +438,11 @@ export class Peer {
      * @returns {Peer}
      */
     static createFrom($$source = {}) {
-        const $$createField11_0 = $$createType2;
-        const $$createField12_0 = $$createType2;
-        const $$createField13_0 = $$createType2;
-        const $$createField14_0 = $$createType2;
-        const $$createField15_0 = $$createType2;
+        const $$createField11_0 = $$createType4;
+        const $$createField12_0 = $$createType4;
+        const $$createField13_0 = $$createType4;
+        const $$createField14_0 = $$createType4;
+        const $$createField15_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("addrs" in $$parsedSource) {
             $$parsedSource["addrs"] = $$createField11_0($$parsedSource["addrs"]);
@@ -377,12 +521,12 @@ export class Preferences {
      * @returns {Preferences}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType3;
-        const $$createField1_0 = $$createType4;
-        const $$createField2_0 = $$createType5;
-        const $$createField3_0 = $$createType6;
-        const $$createField4_0 = $$createType8;
-        const $$createField5_0 = $$createType10;
+        const $$createField0_0 = $$createType5;
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType7;
+        const $$createField3_0 = $$createType8;
+        const $$createField4_0 = $$createType10;
+        const $$createField5_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("behavior" in $$parsedSource) {
             $$parsedSource["behavior"] = $$createField0_0($$parsedSource["behavior"]);
@@ -513,7 +657,7 @@ export class PreferencesCli {
      * @returns {PreferencesCli}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType2;
+        const $$createField0_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
             $$parsedSource["fontFamily"] = $$createField0_0($$parsedSource["fontFamily"]);
@@ -587,8 +731,8 @@ export class PreferencesDecoder {
      * @returns {PreferencesDecoder}
      */
     static createFrom($$source = {}) {
-        const $$createField4_0 = $$createType2;
-        const $$createField6_0 = $$createType2;
+        const $$createField4_0 = $$createType4;
+        const $$createField6_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("decodeArgs" in $$parsedSource) {
             $$parsedSource["decodeArgs"] = $$createField4_0($$parsedSource["decodeArgs"]);
@@ -665,7 +809,7 @@ export class PreferencesEditor {
      * @returns {PreferencesEditor}
      */
     static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
             $$parsedSource["fontFamily"] = $$createField1_0($$parsedSource["fontFamily"]);
@@ -774,7 +918,7 @@ export class PreferencesGeneral {
      * @returns {PreferencesGeneral}
      */
     static createFrom($$source = {}) {
-        const $$createField4_0 = $$createType2;
+        const $$createField4_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
             $$parsedSource["fontFamily"] = $$createField4_0($$parsedSource["fontFamily"]);
@@ -835,12 +979,14 @@ export class SSHCredential {
 // Private type creation functions
 const $$createType0 = Peer.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
-const $$createType3 = PreferencesBehavior.createFrom;
-const $$createType4 = PreferencesGeneral.createFrom;
-const $$createType5 = PreferencesEditor.createFrom;
-const $$createType6 = PreferencesCli.createFrom;
-const $$createType7 = PreferencesDecoder.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = SSHCredential.createFrom;
-const $$createType10 = $Create.Map($Create.Any, $$createType9);
+const $$createType2 = NetworkCheckLatency.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = PreferencesBehavior.createFrom;
+const $$createType6 = PreferencesGeneral.createFrom;
+const $$createType7 = PreferencesEditor.createFrom;
+const $$createType8 = PreferencesCli.createFrom;
+const $$createType9 = PreferencesDecoder.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = SSHCredential.createFrom;
+const $$createType12 = $Create.Map($Create.Any, $$createType11);
