@@ -19,11 +19,12 @@ export function AcceptDNS(accept) {
 }
 
 /**
+ * @param {string} profileID
  * @param {string} filename
  * @returns {$CancellablePromise<void>}
  */
-export function AcceptFile(filename) {
-    return $Call.ByID(2974926660, filename);
+export function AcceptFile(profileID, filename) {
+    return $Call.ByID(2974926660, profileID, filename);
 }
 
 /**
@@ -166,11 +167,12 @@ export function Refresh() {
 }
 
 /**
+ * @param {string} profileID
  * @param {string} filename
  * @returns {$CancellablePromise<void>}
  */
-export function RemoveFile(filename) {
-    return $Call.ByID(839719504, filename);
+export function RemoveFile(profileID, filename) {
+    return $Call.ByID(839719504, profileID, filename);
 }
 
 /**
@@ -189,6 +191,13 @@ export function ResizeSSHTerminal(sessionID, cols, rows) {
  */
 export function RunSSH(run) {
     return $Call.ByID(4042162483, run);
+}
+
+/**
+ * @returns {$CancellablePromise<string>}
+ */
+export function SelectDirectory() {
+    return $Call.ByID(2180022889);
 }
 
 /**

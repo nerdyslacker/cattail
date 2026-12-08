@@ -20,6 +20,7 @@ const message = useMessage()
 const saving = ref(false)
 const controlURL = ref('')
 const controlURLDirty = ref(false)
+const taildropDirectory = ref('')
 const theme = ref('auto')
 const themePreset = ref('default')
 const font = ref('')
@@ -41,6 +42,7 @@ watch(() => props.show, show => {
   if (!show) return
   controlURL.value = ''
   controlURLDirty.value = false
+  taildropDirectory.value = prefStore.general.taildropDirectory || ''
   theme.value = prefStore.general.theme
   themePreset.value = prefStore.general.themePreset || 'default'
   font.value = prefStore.general.font || ''
@@ -52,6 +54,7 @@ const save = async () => {
   saving.value = true
   const size = Math.min(24, Math.max(10, Math.round(fontSize.value || 14)))
   prefStore.general.theme = theme.value
+  prefStore.general.taildropDirectory = taildropDirectory.value.trim()
   prefStore.general.themePreset = themePreset.value
   prefStore.general.font = font.value
   prefStore.general.fontSize = size
@@ -78,6 +81,11 @@ const save = async () => {
   } finally {
     saving.value = false
   }
+}
+
+const browseTaildropDirectory = async () => {
+  const directory = await tailScaleStore.selectDirectory()
+  if (directory) taildropDirectory.value = directory
 }
 </script>
 
@@ -113,6 +121,17 @@ const save = async () => {
           clearable
           aria-label="Control URL"
           @update:value="controlURLDirty = true" />
+        <n-divider />
+        <div class="settings-label">Taildrop auto-save</div>
+        <div class="settings-help control-url-help">Leave empty to accept incoming files manually.</div>
+        <n-input-group>
+          <n-input
+            v-model:value="taildropDirectory"
+            placeholder="Select a directory"
+            clearable
+            aria-label="Taildrop auto-save directory" />
+          <n-button @click="browseTaildropDirectory">Browse</n-button>
+        </n-input-group>
       </n-tab-pane>
       <n-tab-pane name="appearance" tab="Appearance">
         <n-form label-placement="left" label-width="100" size="small">

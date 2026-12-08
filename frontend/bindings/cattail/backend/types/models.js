@@ -26,6 +26,13 @@ export class File {
              */
             this["size"] = 0;
         }
+        if (!("profile_id" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["profile_id"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -838,6 +845,13 @@ export class PreferencesGeneral {
              */
             this["themePreset"] = "";
         }
+        if (!("taildropDirectory" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["taildropDirectory"] = "";
+        }
         if (!("language" in $$source)) {
             /**
              * @member
@@ -918,10 +932,10 @@ export class PreferencesGeneral {
      * @returns {PreferencesGeneral}
      */
     static createFrom($$source = {}) {
-        const $$createField4_0 = $$createType4;
+        const $$createField5_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
-            $$parsedSource["fontFamily"] = $$createField4_0($$parsedSource["fontFamily"]);
+            $$parsedSource["fontFamily"] = $$createField5_0($$parsedSource["fontFamily"]);
         }
         return new PreferencesGeneral(/** @type {Partial<PreferencesGeneral>} */($$parsedSource));
     }

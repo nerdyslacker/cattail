@@ -26,7 +26,8 @@ const handleAccountSelect = (key) => {
 const files = computed(() => tailScaleStore.files && tailScaleStore.files.map(file => {
   return {
     filename: file.name,
-    size: tailScaleStore.humanFileSize(file.size)
+    size: tailScaleStore.humanFileSize(file.size),
+    profileID: file.profile_id,
   }
 }));
 
@@ -54,7 +55,7 @@ const columns = [
           style: {
             marginRight: '6px'
           },
-          onClick: () => tailScaleStore.acceptFile(row.filename)
+          onClick: () => tailScaleStore.acceptFile(row.profileID, row.filename)
         },
         { default: () => 'Accept' }
       ), h(
@@ -64,7 +65,7 @@ const columns = [
           tertiary: true,
           size: 'small',
           type: 'error',
-          onClick: () => tailScaleStore.rejectFile(row.filename)
+          onClick: () => tailScaleStore.rejectFile(row.profileID, row.filename)
         },
         { default: () => 'Reject' }
       )]
@@ -294,11 +295,8 @@ const handleTabClose = (tabName) => {
               <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
                 <n-divider></n-divider>
                 <n-flex justify="center">
-                  <input type="file" multiple name="fields[assetsFieldHandle][]" id="assetsFieldHandle"
-                    style="width: 1px; height: 1px; opacity: 0; overflow: hidden; position: absolute" @change="onChange"
-                    ref="file" />
                   <n-button size="large" @click="tailScaleStore.sendFile(selected_peer.dns_name)">
-                    Send file
+                    Send files
                   </n-button>
                   <n-button size="large" @click="openSSHDialog">
                     <template #icon><n-icon :component="Terminal" /></template>

@@ -35,8 +35,9 @@ type Peer struct {
 }
 
 type File struct {
-	Name string `json:"name"`
-	Size int64  `json:"size"`
+	Name      string `json:"name"`
+	Size      int64  `json:"size"`
+	ProfileID string `json:"profile_id"`
 }
 
 type NetworkCheck struct {

@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"io"
 	"log"
 	"net/netip"
 	"os"
@@ -20,9 +19,7 @@ import (
 	"github.com/gen2brain/beeep"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"tailscale.com/client/local"
-	"tailscale.com/client/tailscale/apitype"
 	"tailscale.com/cmd/tailscale/cli"
-	"tailscale.com/feature/taildrop"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/net/netcheck"
@@ -163,125 +160,6 @@ func (tailSvc *tailScaleService) PingPeers() {
 
 		time.Sleep(time.Second * 30)
 	}
-}
-
-func (tailSvc *tailScaleService) UploadFile(dnsName string) error {
-	status, err := tailSvc.client.Status(tailSvc.ctx)
-	if err != nil {
-		return fmt.Errorf("get status: %w", err)
-	}
-
-	peers := status.Peers()
-
-	i := tl.SearchFn(peers, func(nodeKey key.NodePublic) bool {
-		peer := status.Peer[nodeKey]
-		return peer.DNSName == dnsName
-	})
-	if i == -1 {
-		return fmt.Errorf("peer %q not found", dnsName)
-	}
-
-	peer := status.Peer[peers[i]]
-
-	home, _ := os.UserHomeDir()
-	filename, err := tailSvc.app.Dialog.OpenFile().SetDirectory(home).AttachToWindow(tailSvc.window).PromptForSingleSelection()
-	if err != nil {
-		return fmt.Errorf("select file: %w", err)
-	}
-
-	if len(filename) == 0 {
-		return nil
-	}
-
-	file, err := os.Open(filename)
-	if err != nil {
-		return fmt.Errorf("open file: %w", err)
-	}
-	defer file.Close()
-
-	stat, err := file.Stat()
-	if err != nil {
-		return fmt.Errorf("stat file: %w", err)
-	}
-
-	err = tailSvc.client.PushFile(tailSvc.ctx, peer.ID, stat.Size(), stat.Name(), file)
-	if err != nil {
-		return fmt.Errorf("send file to %s: %w", dnsName, err)
-	}
-
-	Notify("File %s sent to %s", stat.Name(), dnsName)
-	return nil
-}
-
-func (tailSvc *tailScaleService) AcceptFile(filename string) error {
-	home, _ := os.UserHomeDir()
-	dir, err := tailSvc.app.Dialog.OpenFile().SetDirectory(home).CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(tailSvc.window).PromptForSingleSelection()
-	if err != nil {
-		return fmt.Errorf("select destination: %w", err)
-	}
-	if _, ok := waitingFilePath(dir, filename); !ok {
-		return nil
-	}
-
-	r, size, err := tailSvc.client.GetWaitingFile(tailSvc.ctx, filename)
-	if err != nil {
-		return fmt.Errorf("get waiting file: %w", err)
-	}
-	defer r.Close()
-
-	dstPath, err := saveWaitingFile(dir, filename, r, size)
-	if err != nil {
-		return fmt.Errorf("save waiting file: %w", err)
-	}
-	if err := tailSvc.RemoveFile(filename); err != nil {
-		return err
-	}
-
-	Notify("Downloaded %s to %s", filename, dstPath)
-	return nil
-}
-
-func waitingFilePath(dir, filename string) (string, bool) {
-	if dir == "" {
-		return "", false
-	}
-	name := filepath.Base(filename)
-	if name == "." || name == string(filepath.Separator) {
-		return "", false
-	}
-	return filepath.Join(dir, name), true
-}
-
-func saveWaitingFile(dir, filename string, r io.Reader, size int64) (path string, err error) {
-	path, ok := waitingFilePath(dir, filename)
-	if !ok {
-		return "", nil
-	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return path, err
-	}
-	defer func() {
-		if closeErr := file.Close(); err == nil {
-			err = closeErr
-		}
-		if err != nil {
-			_ = os.Remove(path)
-		}
-	}()
-	_, err = io.CopyN(file, r, size)
-	return path, err
-}
-
-func (tailSvc *tailScaleService) RemoveFile(filename string) error {
-	log.Printf("Removing file %s\n", filename)
-
-	if err := tailSvc.client.DeleteWaitingFile(tailSvc.ctx, filename); err != nil {
-		return fmt.Errorf("remove waiting file: %w", err)
-	}
-
-	tailSvc.fileMod <- struct{}{}
-	return nil
 }
 
 func (tailSvc *tailScaleService) CurrentAccount() (string, error) {
@@ -705,26 +583,6 @@ func (tailSvc *tailScaleService) Self() (types.Peer, error) {
 	return peer, nil
 }
 
-func (tailSvc *tailScaleService) Files() ([]types.File, error) {
-	files, err := tailSvc.client.AwaitWaitingFiles(tailSvc.ctx, time.Second)
-	if err != nil {
-		if strings.Contains(err.Error(), taildrop.ErrNoTaildrop.Error()) {
-			return nil, nil
-		}
-		if tailSvc.ctx.Err() != nil {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("get waiting files: %w", err)
-	}
-
-	return tl.Map(files, func(file apitype.WaitingFile) types.File {
-		return types.File{
-			Name: file.Name,
-			Size: file.Size,
-		}
-	}), nil
-}
-
 func (tailSvc *tailScaleService) Namespaces() ([]types.Namespace, error) {
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
@@ -922,40 +780,6 @@ func (tailSvc *tailScaleService) Refresh() {
 			}
 		}
 	}()
-}
-
-func (tailSvc *tailScaleService) watchFiles() {
-	prevFiles := 0
-
-	for {
-		select {
-		case <-time.After(time.Second * 10):
-		case <-tailSvc.fileMod:
-		}
-
-		files, err := tailSvc.client.AwaitWaitingFiles(tailSvc.ctx, time.Second)
-		if err != nil {
-			if strings.Contains(err.Error(), taildrop.ErrNoTaildrop.Error()) {
-				return
-			}
-
-			if tailSvc.ctx.Err() != nil {
-				return
-			}
-
-			log.Println(err)
-		}
-
-		if len(files) != prevFiles {
-			prevFiles = len(files)
-
-			for _, file := range files {
-				Notify("File %s available", file.Name)
-			}
-
-			tailSvc.app.Event.Emit("update_files")
-		}
-	}
 }
 
 func (tailSvc *tailScaleService) watchIPN() {

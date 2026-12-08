@@ -5,6 +5,7 @@ import {
     Accounts,
     CopyClipboard,
     RemoveFile,
+    SelectDirectory,
     AcceptFile,
     CurrentAccount,
     Namespaces,
@@ -127,11 +128,14 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         async setControlURL(controlURL) {
             await SetControlURL(controlURL)
         },
-        async acceptFile(name) {
-            await AcceptFile(name)
+        async acceptFile(profileID, name) {
+            await AcceptFile(profileID, name)
         },
-        async rejectFile(name) {
-            await RemoveFile(name)
+        async rejectFile(profileID, name) {
+            await RemoveFile(profileID, name)
+        },
+        async selectDirectory() {
+            return await SelectDirectory()
         },
         async copyClipboard(name) {
             await CopyClipboard(name)
