@@ -4,12 +4,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/creack/pty"
@@ -37,7 +41,58 @@ type sshSession struct {
 	SSHClient  *ssh.Client
 	SSHSession *ssh.Session
 
-	StdinPipe io.WriteCloser
+	StdinPipe      io.WriteCloser
+	stateMu        sync.Mutex
+	started        bool
+	bufferedOutput []byte
+	closed         bool
+	exitErr        error
+	firstOutput    chan struct{}
+	readerDone     chan struct{}
+	done           chan struct{}
+	firstOnce      sync.Once
+}
+
+func (session *sshSession) recordOutput(data []byte) bool {
+	session.firstOnce.Do(func() { close(session.firstOutput) })
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	if !session.started {
+		session.bufferedOutput = append(session.bufferedOutput, data...)
+	}
+	return session.started
+}
+
+func (session *sshSession) finish(err error) bool {
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	session.closed = true
+	session.exitErr = err
+	return session.started
+}
+
+func (session *sshSession) start() ([]byte, bool, error, bool) {
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	if session.started {
+		return nil, false, nil, false
+	}
+	session.started = true
+	output := session.bufferedOutput
+	session.bufferedOutput = nil
+	return output, session.closed, session.exitErr, true
+}
+
+func (session *sshSession) failureReason() string {
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	if output := strings.TrimSpace(string(session.bufferedOutput)); output != "" {
+		return output
+	}
+	if session.exitErr != nil {
+		return session.exitErr.Error()
+	}
+	return "connection closed before the SSH session started"
 }
 
 func generateSessionID() string {
@@ -79,20 +134,33 @@ func (tailSvc *tailScaleService) ConnectTailscaleSSH(peerName string) (string, e
 		PtyFile:     ptyFile,
 		pipeStdout:  stdout,
 		StdinPipe:   stdin,
+		firstOutput: make(chan struct{}),
+		readerDone:  make(chan struct{}),
+		done:        make(chan struct{}),
+	}
+
+	go tailSvc.sshOutputReader(session)
+	go tailSvc.sshWaiter(session)
+	if err := tailSvc.waitForTailscaleSSH(session); err != nil {
+		cancel()
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		if ptyFile != nil {
+			_ = ptyFile.Close()
+		}
+		return "", err
 	}
 
 	tailSvc.sshMu.Lock()
 	tailSvc.sshSessions[sessionID] = session
 	tailSvc.sshMu.Unlock()
 
-	go tailSvc.sshOutputReader(session)
-	go tailSvc.sshWaiter(session)
-
 	return sessionID, nil
 }
 
 func (tailSvc *tailScaleService) ConnectDirectSSH(host string, port int,
-	username, password, privateKeyPath string) (string, error) {
+	username, password, privateKeyPath string, trustUnknownHost bool) (string, error) {
 
 	sessionID := generateSessionID()
 	_, cancel := context.WithCancel(tailSvc.ctx)
@@ -103,7 +171,7 @@ func (tailSvc *tailScaleService) ConnectDirectSSH(host string, port int,
 		cancel()
 		return "", fmt.Errorf("locating known_hosts: %w", err)
 	}
-	hostKeyCallback, err := knownhosts.New(filepath.Join(home, ".ssh", "known_hosts"))
+	hostKeyCallback, err := knownHostsCallback(filepath.Join(home, ".ssh", "known_hosts"), trustUnknownHost)
 	if err != nil {
 		cancel()
 		return "", fmt.Errorf("loading known_hosts: %w", err)
@@ -123,7 +191,7 @@ func (tailSvc *tailScaleService) ConnectDirectSSH(host string, port int,
 			cancel()
 			return "", fmt.Errorf("reading private key: %w", err)
 		}
-		signer, err := ssh.ParsePrivateKey(key)
+		signer, err := ssh.ParsePrivateKey(normalizeOpenSSHPrivateKey(key))
 		if err != nil {
 			cancel()
 			return "", fmt.Errorf("parsing private key: %w", err)
@@ -181,16 +249,77 @@ func (tailSvc *tailScaleService) ConnectDirectSSH(host string, port int,
 		SSHSession:  sshSess,
 		pipeStdout:  stdout,
 		StdinPipe:   stdin,
+		firstOutput: make(chan struct{}),
+		readerDone:  make(chan struct{}),
+		done:        make(chan struct{}),
 	}
 
 	tailSvc.sshMu.Lock()
 	tailSvc.sshSessions[sessionID] = session
 	tailSvc.sshMu.Unlock()
-
 	go tailSvc.sshOutputReader(session)
 	go tailSvc.sshWaiter(session)
 
 	return sessionID, nil
+}
+
+func knownHostsCallback(path string, trustUnknownHost bool) (ssh.HostKeyCallback, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	check, err := knownhosts.New(path)
+	if err != nil {
+		return nil, err
+	}
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		err := check(hostname, remote, key)
+		var keyErr *knownhosts.KeyError
+		if !errors.As(err, &keyErr) || len(keyErr.Want) != 0 {
+			return err
+		}
+		if !trustUnknownHost {
+			return fmt.Errorf("unknown host key %s: %w", ssh.FingerprintSHA256(key), err)
+		}
+		file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		_, err = fmt.Fprintln(file, knownhosts.Line([]string{hostname}, key))
+		return err
+	}, nil
+}
+
+func (tailSvc *tailScaleService) StartSSHSession(sessionID string) error {
+	tailSvc.sshMu.Lock()
+	session, ok := tailSvc.sshSessions[sessionID]
+	if !ok {
+		tailSvc.sshMu.Unlock()
+		return fmt.Errorf("ssh session not found")
+	}
+	tailSvc.sshMu.Unlock()
+
+	output, closed, exitErr, started := session.start()
+	if !started {
+		return nil
+	}
+	if len(output) > 0 {
+		tailSvc.app.Event.Emit("ssh:output:"+session.ID, base64.StdEncoding.EncodeToString(output))
+	}
+	if exitErr != nil {
+		tailSvc.app.Event.Emit("ssh:error:"+session.ID, exitErr.Error())
+	}
+	if closed {
+		tailSvc.app.Event.Emit("ssh:closed:" + session.ID)
+	}
+	return nil
 }
 
 func (tailSvc *tailScaleService) WriteSSHInput(sessionID string, data string) error {
@@ -259,14 +388,38 @@ func (tailSvc *tailScaleService) CloseSSHSession(sessionID string) error {
 }
 
 func (tailSvc *tailScaleService) BrowsePrivateKey() (string, error) {
-	path, err := tailSvc.app.Dialog.OpenFile().SetTitle("Select SSH Private Key").AddFilter("All Files (*.*)", "*.*").AddFilter("PEM Files (*.pem)", "*.pem").AttachToWindow(tailSvc.window).PromptForSingleSelection()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("locating SSH keys: %w", err)
+	}
+	path, err := tailSvc.app.Dialog.OpenFile().SetTitle("Select SSH Private Key").SetDirectory(sshKeyDirectory(home)).ShowHiddenFiles(true).AttachToWindow(tailSvc.window).PromptForSingleSelection()
 	if err != nil {
 		return "", err
 	}
 	return path, nil
 }
 
+func sshKeyDirectory(home string) string {
+	dir := filepath.Join(home, ".ssh")
+	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		return dir
+	}
+	return home
+}
+
+func normalizeOpenSSHPrivateKey(key []byte) []byte {
+	const begin = "-----BEGIN OPENSSH PRIVATE KEY-----"
+	const end = "-----END OPENSSH PRIVATE KEY-----"
+	text := strings.TrimSpace(string(key))
+	if strings.Contains(text, "\n") || !strings.HasPrefix(text, begin) || !strings.HasSuffix(text, end) {
+		return key
+	}
+	body := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(text, begin), end))
+	return []byte(begin + "\n" + strings.Join(strings.Fields(body), "") + "\n" + end + "\n")
+}
+
 func (tailSvc *tailScaleService) sshOutputReader(session *sshSession) {
+	defer close(session.readerDone)
 	var source io.Reader
 	if session.PtyFile != nil {
 		source = session.PtyFile
@@ -282,13 +435,12 @@ func (tailSvc *tailScaleService) sshOutputReader(session *sshSession) {
 	for {
 		n, err := source.Read(buf)
 		if n > 0 {
-			encoded := base64.StdEncoding.EncodeToString(buf[:n])
-			tailSvc.app.Event.Emit("ssh:output:"+session.ID, encoded)
+			data := append([]byte(nil), buf[:n]...)
+			if session.recordOutput(data) {
+				tailSvc.app.Event.Emit("ssh:output:"+session.ID, base64.StdEncoding.EncodeToString(data))
+			}
 		}
 		if err != nil {
-			if err != io.EOF {
-				tailSvc.app.Event.Emit("ssh:error:"+session.ID, err.Error())
-			}
 			return
 		}
 	}
@@ -304,8 +456,42 @@ func (tailSvc *tailScaleService) sshWaiter(session *sshSession) {
 		exitErr = session.SSHSession.Wait()
 	}
 
-	if exitErr != nil {
-		tailSvc.app.Event.Emit("ssh:error:"+session.ID, exitErr.Error())
+	if session.finish(exitErr) {
+		if exitErr != nil {
+			tailSvc.app.Event.Emit("ssh:error:"+session.ID, exitErr.Error())
+		}
+		tailSvc.app.Event.Emit("ssh:closed:" + session.ID)
 	}
-	tailSvc.app.Event.Emit("ssh:closed:" + session.ID)
+	close(session.done)
+}
+
+func (tailSvc *tailScaleService) waitForTailscaleSSH(session *sshSession) error {
+	timeout := time.NewTimer(15 * time.Second)
+	defer timeout.Stop()
+
+	select {
+	case <-session.firstOutput:
+		settle := time.NewTimer(500 * time.Millisecond)
+		defer settle.Stop()
+		select {
+		case <-session.done:
+			select {
+			case <-session.readerDone:
+			case <-time.After(200 * time.Millisecond):
+			}
+			return fmt.Errorf("tailscale ssh: %s", session.failureReason())
+		case <-settle.C:
+			return nil
+		case <-timeout.C:
+			return fmt.Errorf("tailscale ssh connection timed out")
+		}
+	case <-session.done:
+		select {
+		case <-session.readerDone:
+		case <-time.After(200 * time.Millisecond):
+		}
+		return fmt.Errorf("tailscale ssh: %s", session.failureReason())
+	case <-timeout.C:
+		return fmt.Errorf("tailscale ssh connection timed out")
+	}
 }

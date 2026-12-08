@@ -3,7 +3,7 @@ import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { Events } from '@wailsio/runtime'
-import { WriteSSHInput, ResizeSSHTerminal } from 'bindings/tailscaleservice.js'
+import { WriteSSHInput, ResizeSSHTerminal, StartSSHSession } from 'bindings/tailscaleservice.js'
 import '@xterm/xterm/css/xterm.css'
 
 const props = defineProps({
@@ -63,6 +63,8 @@ onMounted(async () => {
     emit('close')
   })]
 
+  await StartSSHSession(props.sessionId)
+
   terminal.onData((data) => {
     WriteSSHInput(props.sessionId, data)
   })
@@ -99,8 +101,8 @@ watch(() => props.active, (isActive) => {
 <style scoped>
 .terminal-container {
   width: 100%;
-  height: 100vh;
-  min-height: 500px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 </style>

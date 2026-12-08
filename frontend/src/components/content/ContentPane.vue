@@ -1,5 +1,5 @@
 <script setup>
-import { h, computed, onBeforeUnmount, ref, reactive, watch } from 'vue'
+import { h, computed, nextTick, onBeforeUnmount, ref, reactive, watch } from 'vue'
 import { useThemeVars, NButton, useMessage } from 'naive-ui'
 const themeVars = useThemeVars()
 const message = useMessage()
@@ -9,6 +9,7 @@ const tailScaleStore = useTailScaleStore()
 import SSHCredentialsDialog from './SSHCredentialsDialog.vue'
 import SSHTerminal from './SSHTerminal.vue'
 import IconButton from '@/components/common/IconButton.vue'
+import { nextSSHSessionId } from '@/utils/sshSessions.js'
 
 const emit = defineEmits(['open-settings'])
 
@@ -197,23 +198,23 @@ const openSSHDialog = () => {
   showSSHDialog.value = true
 }
 
-const onSSHConnected = (sessionId) => {
+const onSSHConnected = async (sessionId) => {
   activeTab.value = 'ssh-sessions'
+  await nextTick()
   sshSubTab.value = sessionId
 }
 
-const closeSSHTab = (sessionId) => {
-  tailScaleStore.closeSSHSession(sessionId)
-  if (tailScaleStore.sshSessions.length === 0) {
-    sshSubTab.value = null
+const closeSSHTab = async (sessionId) => {
+  const nextSessionId = nextSSHSessionId(tailScaleStore.sshSessions, sessionId)
+  await tailScaleStore.closeSSHSession(sessionId)
+  if (sshSubTab.value === sessionId) {
+    await nextTick()
+    sshSubTab.value = nextSessionId
   }
 }
 
-// Switch to General tab when clicking a different peer in sidebar
-watch(() => tailScaleStore.selectedPeer?.dns_name, (newDNS, oldDNS) => {
-  if (newDNS && newDNS !== oldDNS) {
-    activeTab.value = 'general'
-  }
+watch(() => tailScaleStore.peerSelectionVersion, () => {
+  activeTab.value = 'general'
 })
 
 const handleTabClose = (tabName) => {
@@ -298,7 +299,7 @@ const handleTabClose = (tabName) => {
                   <n-button size="large" @click="tailScaleStore.sendFile(selected_peer.dns_name)">
                     Send files
                   </n-button>
-                  <n-button size="large" @click="openSSHDialog">
+                  <n-button size="large" :disabled="!selected_peer.online" @click="openSSHDialog">
                     <template #icon><n-icon :component="Terminal" /></template>
                     SSH
                   </n-button>
@@ -532,6 +533,11 @@ const handleTabClose = (tabName) => {
     min-height: 0;
   }
 
+  :deep(.n-tabs-pane-wrapper) {
+    flex: 1;
+    min-height: 0;
+  }
+
   :deep(.n-tab-pane) {
     height: 100%;
   }
@@ -579,7 +585,7 @@ const handleTabClose = (tabName) => {
 .content-sub-tab-pane {
   padding: 0 !important;
   height: 100%;
-  background-color: v-bind('themeVars.bodyColor');
+  background-color: v-bind('themeVars.tabColor');
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -593,11 +599,11 @@ const handleTabClose = (tabName) => {
 }
 
 .ssh-empty {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 25%;
 }
 
 .ssh-sub-tabs {
@@ -630,7 +636,7 @@ const handleTabClose = (tabName) => {
   margin-left: 0;
 }
 
-.ssh-sub-tabs .n-tabs-content {
+.ssh-sub-tabs .n-tabs-pane-wrapper {
   flex: 1;
   min-height: 0;
 }

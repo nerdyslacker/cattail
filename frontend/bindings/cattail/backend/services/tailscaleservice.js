@@ -89,10 +89,11 @@ export function CloseSSHSession(sessionID) {
  * @param {string} username
  * @param {string} password
  * @param {string} privateKeyPath
+ * @param {boolean} trustUnknownHost
  * @returns {$CancellablePromise<string>}
  */
-export function ConnectDirectSSH(host, port, username, password, privateKeyPath) {
-    return $Call.ByID(4069593861, host, port, username, password, privateKeyPath);
+export function ConnectDirectSSH(host, port, username, password, privateKeyPath, trustUnknownHost) {
+    return $Call.ByID(4069593861, host, port, username, password, privateKeyPath, trustUnknownHost);
 }
 
 /**
@@ -230,6 +231,14 @@ export function SetExitNode(dnsName) {
  */
 export function Start() {
     return $Call.ByID(1751085546);
+}
+
+/**
+ * @param {string} sessionID
+ * @returns {$CancellablePromise<void>}
+ */
+export function StartSSHSession(sessionID) {
+    return $Call.ByID(1042700764, sessionID);
 }
 
 /**

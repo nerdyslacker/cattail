@@ -40,6 +40,7 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         namespaces: null,
         self: {},
         selectedPeer: null,
+        peerSelectionVersion: 0,
         appRunning: true,
         timer: null,
         sshSessions: [],
@@ -47,6 +48,10 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         networkCheckRunning: false,
     }),
     actions: {
+        selectPeer(peer) {
+            this.selectedPeer = peer
+            this.peerSelectionVersion++
+        },
         async load() {
             if (!this.appRunning) {
                 return
@@ -182,8 +187,8 @@ const useTailScaleStore = defineStore('tailScaleStore', {
             this.sshSessions.push({ id: sessionId, peerName })
             return sessionId
         },
-        async connectDirectSSH(host, port, username, password, keyPath) {
-            const sessionId = await ConnectDirectSSH(host, port, username, password, keyPath)
+        async connectDirectSSH(host, port, username, password, keyPath, trustUnknownHost) {
+            const sessionId = await ConnectDirectSSH(host, port, username, password, keyPath, trustUnknownHost)
             this.sshSessions.push({ id: sessionId, peerName: host })
             return sessionId
         },

@@ -24,24 +24,31 @@ const port = ref(22)
 const username = ref('root')
 const password = ref('')
 const privateKeyPath = ref('')
+const trustUnknownHost = ref(false)
 const connecting = ref(false)
+const connectionError = ref('')
 
-watch(() => props.show, async (isOpen) => {
-  if (isOpen) {
-    const dk = deviceKey()
-    if (!dk) return
-    try {
-      const resp = await GetSSHCredential(dk)
-      if (resp.success && resp.data) {
-        host.value = resp.data.host || ''
-        port.value = resp.data.port || 22
-        username.value = resp.data.username || 'root'
-        privateKeyPath.value = resp.data.keyPath || ''
-      }
-    } catch (e) {
-      // no saved credentials
+watch([() => props.show, deviceKey], async ([isOpen, key]) => {
+  if (!isOpen) return
+  method.value = 'tailscale'
+  host.value = ''
+  port.value = 22
+  username.value = 'root'
+  password.value = ''
+  privateKeyPath.value = ''
+  trustUnknownHost.value = false
+  connectionError.value = ''
+  if (!key) return
+  try {
+    const resp = await GetSSHCredential(key)
+    if (props.show && deviceKey() === key && resp.success && resp.data) {
+      method.value = 'direct'
+      host.value = resp.data.host || ''
+      port.value = resp.data.port || 22
+      username.value = resp.data.username || 'root'
+      privateKeyPath.value = resp.data.keyPath || ''
     }
-  }
+  } catch {}
 })
 
 const handleShow = (val) => {
@@ -54,37 +61,44 @@ const browseKeyFile = async () => {
   try {
     const path = await BrowsePrivateKey()
     if (path) privateKeyPath.value = path
-  } catch (e) {
-    // user cancelled
-  }
+  } catch {}
 }
 
 const handleConnect = async () => {
   connecting.value = true
+  connectionError.value = ''
   try {
     let sessionId
     if (method.value === 'tailscale') {
-      sessionId = await tailScaleStore.connectTailscaleSSH(props.peerName)
+      const target = props.peerDNSName.replace(/\.$/, '') || props.peerName
+      sessionId = await tailScaleStore.connectTailscaleSSH(target)
     } else {
       const key = deviceKey()
-      await SaveSSHCredential(key, {
-        host: host.value,
-        port: port.value,
-        username: username.value,
-        keyPath: privateKeyPath.value,
-      })
+      const directHost = host.value || props.peerDNSName || props.peerName
       sessionId = await tailScaleStore.connectDirectSSH(
-        host.value || props.peerDNSName || props.peerName,
+        directHost,
         port.value,
         username.value,
         password.value,
         privateKeyPath.value,
+        trustUnknownHost.value,
       )
+      try {
+        const saved = await SaveSSHCredential(key, {
+          host: directHost,
+          port: port.value,
+          username: username.value,
+          keyPath: privateKeyPath.value,
+        })
+        if (!saved.success) message.warning('Connected, but SSH settings could not be saved: ' + saved.msg)
+      } catch (e) {
+        message.warning('Connected, but SSH settings could not be saved: ' + e)
+      }
     }
     emit('connected', sessionId)
     emit('update:show', false)
   } catch (e) {
-    message.error('Connection failed: ' + e)
+    connectionError.value = e instanceof Error ? e.message : String(e)
   } finally {
     connecting.value = false
   }
@@ -115,6 +129,10 @@ const handleConnect = async () => {
       </n-space>
     </n-radio-group>
 
+    <n-alert v-if="connectionError" type="error" style="margin-top: 16px;">
+      {{ connectionError }}
+    </n-alert>
+
     <template v-if="method === 'direct'">
       <n-divider />
       <n-form label-placement="top">
@@ -136,6 +154,9 @@ const handleConnect = async () => {
             <n-button @click="browseKeyFile" secondary>Browse</n-button>
           </n-input-group>
         </n-form-item>
+        <n-checkbox v-model:checked="trustUnknownHost">
+          Trust and save this host key if it is new
+        </n-checkbox>
       </n-form>
     </template>
 

@@ -15,6 +15,8 @@ const search = ref('')
 const searchInput = ref(null)
 const showOffline = ref(true)
 
+const selectPeer = peer => tailScaleStore.selectPeer(peer)
+
 const focusSearch = event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault()
@@ -71,7 +73,7 @@ const namespaces = computed(() => {
             </div>
 
             <n-list v-if="tailScaleStore.self != null" hoverable clickable>
-                <n-list-item @click="tailScaleStore.selectedPeer = tailScaleStore.self">
+                <n-list-item @click="selectPeer(tailScaleStore.self)">
                     <template #prefix>
                         <n-tag :bordered="false" type="info">
                             <os-icon :name="tailScaleStore.self.os" size="16" />
@@ -100,9 +102,9 @@ const namespaces = computed(() => {
                             :key="peer.id"
                             role="button"
                             tabindex="0"
-                            @click="tailScaleStore.selectedPeer = peer"
-                            @keydown.enter="tailScaleStore.selectedPeer = peer"
-                            @keydown.space.prevent="tailScaleStore.selectedPeer = peer"
+                            @click="selectPeer(peer)"
+                            @keydown.enter="selectPeer(peer)"
+                            @keydown.space.prevent="selectPeer(peer)"
                         >
                             <template #prefix>
                                 <n-tag :bordered="false" type="info">
