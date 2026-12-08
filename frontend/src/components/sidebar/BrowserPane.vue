@@ -55,27 +55,6 @@ const namespaces = computed(() => {
 <template>
     <div class="nav-pane-container flex-box-v">
         <div class="nav-pane-inner flex-box-v">
-            <n-list v-if="tailScaleStore.self != null" bordered hoverable clickable>
-                <n-list-item @click="tailScaleStore.selectedPeer = tailScaleStore.self">
-                    <template #prefix>
-                        <n-tag :bordered="false" type="info">
-                            <os-icon :name="tailScaleStore.self.os" size="16" />
-                        </n-tag>
-                    </template>
-                    <template #suffix>
-
-                    </template>
-                    <n-thing>
-                        <n-flex>
-                            {{ tailScaleStore.self.name }}
-                            <n-tag size="small" round>
-                                This machine
-                            </n-tag>
-                        </n-flex>
-                    </n-thing>
-                </n-list-item>
-            </n-list>
-
             <div class="peer-controls">
                 <n-input
                     ref="searchInput"
@@ -90,6 +69,24 @@ const namespaces = computed(() => {
                     <n-switch v-model:value="showOffline" aria-label="Show all peers" />
                 </n-flex>
             </div>
+
+            <n-list v-if="tailScaleStore.self != null" hoverable clickable>
+                <n-list-item @click="tailScaleStore.selectedPeer = tailScaleStore.self">
+                    <template #prefix>
+                        <n-tag :bordered="false" type="info">
+                            <os-icon :name="tailScaleStore.self.os" size="16" />
+                        </n-tag>
+                    </template>
+                    <n-thing>
+                        <n-flex>
+                            {{ tailScaleStore.self.name }}
+                            <n-tag size="small" round>
+                                This machine
+                            </n-tag>
+                        </n-flex>
+                    </n-thing>
+                </n-list-item>
+            </n-list>
 
             <n-scrollbar class="nav-pane-scroll flex-item-expand">
                 <n-empty v-if="namespaces.length === 0" description="No matching peers" />
@@ -191,9 +188,13 @@ const namespaces = computed(() => {
 
 .peer-controls {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 8px;
-    padding: 12px;
+    height: 49px;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border-bottom: 1px solid v-bind('themeVars.dividerColor');
 }
 
 .peer-search {
