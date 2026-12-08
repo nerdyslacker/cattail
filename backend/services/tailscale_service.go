@@ -19,6 +19,7 @@ import (
 	"github.com/gen2brain/beeep"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"tailscale.com/client/local"
+	"tailscale.com/client/tailscale/apitype"
 	"tailscale.com/cmd/tailscale/cli"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
@@ -41,6 +42,12 @@ type tailScaleService struct {
 	sshSessions map[string]*sshSession
 	sshMu       sync.Mutex
 	netcheckMu  sync.Mutex
+}
+
+type exitNodeClient interface {
+	SetUseExitNode(context.Context, bool) error
+	SuggestExitNode(context.Context) (apitype.ExitNodeSuggestionResponse, error)
+	EditPrefs(context.Context, *ipn.MaskedPrefs) (*ipn.Prefs, error)
 }
 
 func TailScaleService() *tailScaleService {
@@ -651,8 +658,32 @@ func (tailSvc *tailScaleService) switchProfile(id ipn.ProfileID, name string) er
 }
 
 func (tailSvc *tailScaleService) setUseExitNode(enabled bool) error {
-	if err := tailSvc.client.SetUseExitNode(tailSvc.ctx, enabled); err != nil {
+	selection := Preferences().pref.GetPreferences().General.ExitNodeSelection
+	if err := setUseExitNodeWithSelection(tailSvc.ctx, &tailSvc.client, enabled, selection); err != nil {
 		return fmt.Errorf("set exit-node use: %w", err)
+	}
+	return nil
+}
+
+func setUseExitNodeWithSelection(ctx context.Context, client exitNodeClient, enabled bool, selection string) error {
+	if !enabled || selection != types.ExitNodeSelectionRecommended {
+		return client.SetUseExitNode(ctx, enabled)
+	}
+	suggestion, err := client.SuggestExitNode(ctx)
+	if err != nil {
+		return fmt.Errorf("recommend exit node: %w", err)
+	}
+	if suggestion.ID == "" {
+		return fmt.Errorf("recommend exit node: no exit node available")
+	}
+	_, err = client.EditPrefs(ctx, &ipn.MaskedPrefs{
+		Prefs:           ipn.Prefs{ExitNodeID: suggestion.ID},
+		ExitNodeIDSet:   true,
+		ExitNodeIPSet:   true,
+		AutoExitNodeSet: true,
+	})
+	if err != nil {
+		return fmt.Errorf("use recommended exit node: %w", err)
 	}
 	return nil
 }

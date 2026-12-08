@@ -2,6 +2,11 @@ package types
 
 import "cattail/backend/consts"
 
+const (
+	ExitNodeSelectionPrevious    = "previous"
+	ExitNodeSelectionRecommended = "recommended"
+)
+
 type Preferences struct {
 	Behavior       PreferencesBehavior      `json:"behavior" yaml:"behavior"`
 	General        PreferencesGeneral       `json:"general" yaml:"general"`
@@ -27,13 +32,14 @@ func NewPreferences() Preferences {
 			NativeTitlebar: true,
 		},
 		General: PreferencesGeneral{
-			Theme:        "auto",
-			ThemePreset:  "default",
-			Language:     "auto",
-			FontSize:     consts.DEFAULT_FONT_SIZE,
-			ScanSize:     consts.DEFAULT_SCAN_SIZE,
-			KeyIconStyle: 0,
-			CheckUpdate:  true,
+			Theme:             "auto",
+			ThemePreset:       "default",
+			ExitNodeSelection: ExitNodeSelectionPrevious,
+			Language:          "auto",
+			FontSize:          consts.DEFAULT_FONT_SIZE,
+			ScanSize:          consts.DEFAULT_SCAN_SIZE,
+			KeyIconStyle:      0,
+			CheckUpdate:       true,
 		},
 		Editor: PreferencesEditor{
 			FontSize:    consts.DEFAULT_FONT_SIZE,
@@ -63,6 +69,7 @@ type PreferencesBehavior struct {
 type PreferencesGeneral struct {
 	Theme             string   `json:"theme" yaml:"theme"`
 	ThemePreset       string   `json:"themePreset" yaml:"theme_preset"`
+	ExitNodeSelection string   `json:"exitNodeSelection" yaml:"exit_node_selection"`
 	TaildropDirectory string   `json:"taildropDirectory" yaml:"taildrop_directory,omitempty"`
 	Language          string   `json:"language" yaml:"language"`
 	Font              string   `json:"font" yaml:"font,omitempty"`

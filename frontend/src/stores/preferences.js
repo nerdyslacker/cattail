@@ -34,6 +34,7 @@ const usePreferencesStore = defineStore('preferences', {
         general: {
             theme: 'auto',
             themePreset: 'default',
+            exitNodeSelection: 'previous',
             taildropDirectory: '',
             language: 'auto',
             font: '',

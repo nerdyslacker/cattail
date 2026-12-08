@@ -20,6 +20,7 @@ const message = useMessage()
 const saving = ref(false)
 const controlURL = ref('')
 const controlURLDirty = ref(false)
+const exitNodeSelection = ref('previous')
 const taildropDirectory = ref('')
 const theme = ref('auto')
 const themePreset = ref('default')
@@ -42,6 +43,7 @@ watch(() => props.show, show => {
   if (!show) return
   controlURL.value = ''
   controlURLDirty.value = false
+  exitNodeSelection.value = prefStore.general.exitNodeSelection || 'previous'
   taildropDirectory.value = prefStore.general.taildropDirectory || ''
   theme.value = prefStore.general.theme
   themePreset.value = prefStore.general.themePreset || 'default'
@@ -54,6 +56,7 @@ const save = async () => {
   saving.value = true
   const size = Math.min(24, Math.max(10, Math.round(fontSize.value || 14)))
   prefStore.general.theme = theme.value
+  prefStore.general.exitNodeSelection = exitNodeSelection.value
   prefStore.general.taildropDirectory = taildropDirectory.value.trim()
   prefStore.general.themePreset = themePreset.value
   prefStore.general.font = font.value
@@ -111,6 +114,15 @@ const browseTaildropDirectory = async () => {
             aria-label="Turn Tailscale on or off"
             @update:value="emit('toggle-tailscale', $event)" />
         </div>
+        <n-divider />
+        <div class="settings-label">Exit node selection</div>
+        <div class="settings-help control-url-help">Choose which exit node the tray enables.</div>
+        <n-select
+          v-model:value="exitNodeSelection"
+          :options="[
+            { label: 'Previous exit node', value: 'previous' },
+            { label: 'Recommended exit node', value: 'recommended' },
+          ]" />
         <n-divider />
         <div class="settings-label">Control URL</div>
         <div class="settings-help control-url-help">Use a Headscale or alternate Tailscale control server.</div>

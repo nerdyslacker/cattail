@@ -845,6 +845,13 @@ export class PreferencesGeneral {
              */
             this["themePreset"] = "";
         }
+        if (!("exitNodeSelection" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["exitNodeSelection"] = "";
+        }
         if (!("taildropDirectory" in $$source)) {
             /**
              * @member
@@ -932,10 +939,10 @@ export class PreferencesGeneral {
      * @returns {PreferencesGeneral}
      */
     static createFrom($$source = {}) {
-        const $$createField5_0 = $$createType4;
+        const $$createField6_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fontFamily" in $$parsedSource) {
-            $$parsedSource["fontFamily"] = $$createField5_0($$parsedSource["fontFamily"]);
+            $$parsedSource["fontFamily"] = $$createField6_0($$parsedSource["fontFamily"]);
         }
         return new PreferencesGeneral(/** @type {Partial<PreferencesGeneral>} */($$parsedSource));
     }
