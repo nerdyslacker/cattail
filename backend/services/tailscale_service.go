@@ -42,6 +42,7 @@ type tailScaleService struct {
 	sshSessions map[string]*sshSession
 	sshMu       sync.Mutex
 	netcheckMu  sync.Mutex
+	trayMu      sync.Mutex
 }
 
 type exitNodeClient interface {
@@ -92,7 +93,9 @@ func (tailSvc *tailScaleService) ServiceStartup(ctx context.Context, _ applicati
 	go tailSvc.watchIPN()
 	// go tailSvc.pingPeers()
 
-	tailSvc.initTray()
+	if types.TrayAvailable() && Preferences().pref.GetPreferences().Behavior.TrayVisible {
+		tailSvc.initTray()
+	}
 
 	// Refresh status
 	tailSvc.Refresh()
@@ -109,6 +112,12 @@ func HandleSecondInstance(tailSvc *tailScaleService, secondInstanceData applicat
 }
 
 func (tailSvc *tailScaleService) initTray() {
+	tailSvc.trayMu.Lock()
+	defer tailSvc.trayMu.Unlock()
+	tailSvc.initTrayLocked()
+}
+
+func (tailSvc *tailScaleService) initTrayLocked() {
 	if tailSvc.traySvc == nil {
 		state := tailSvc.currentTrayState()
 		tailSvc.traySvc = TrayService(tailSvc.app, tailSvc.window, state, trayCallbacks{
@@ -704,9 +713,11 @@ func (tailSvc *tailScaleService) currentTrayState() trayState {
 
 func (tailSvc *tailScaleService) refreshTray() {
 	state := tailSvc.currentTrayState()
+	tailSvc.trayMu.Lock()
 	if tailSvc.traySvc != nil {
 		tailSvc.traySvc.Update(state)
 	}
+	tailSvc.trayMu.Unlock()
 	tailSvc.app.Event.Emit("tailscale:status-changed", state.online)
 }
 
@@ -730,10 +741,6 @@ func (tailSvc *tailScaleService) UpdateStatus(previousOnlineStatus bool) bool {
 		return false
 	}
 
-	if tailSvc.traySvc == nil {
-		return false
-	}
-
 	state := tailSvc.currentTrayState()
 	online := state.online
 
@@ -741,9 +748,26 @@ func (tailSvc *tailScaleService) UpdateStatus(previousOnlineStatus bool) bool {
 		tailSvc.app.Event.Emit("tailscale:status-changed", online)
 	}
 
-	tailSvc.traySvc.Update(state)
+	tailSvc.trayMu.Lock()
+	if tailSvc.traySvc != nil {
+		tailSvc.traySvc.Update(state)
+	}
+	tailSvc.trayMu.Unlock()
 
 	return online
+}
+
+func (tailSvc *tailScaleService) SetTrayVisible(visible bool) {
+	prefs := Preferences().pref.GetPreferences()
+	visible = types.TrayAvailable() && (visible || prefs.Behavior.StartMinimized)
+	tailSvc.trayMu.Lock()
+	defer tailSvc.trayMu.Unlock()
+	if visible {
+		tailSvc.initTrayLocked()
+	} else if tailSvc.traySvc != nil {
+		tailSvc.traySvc.Destroy()
+		tailSvc.traySvc = nil
+	}
 }
 
 func (tailSvc *tailScaleService) Start() error {

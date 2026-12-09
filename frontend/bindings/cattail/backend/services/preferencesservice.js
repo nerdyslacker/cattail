@@ -53,10 +53,17 @@ export function GetWindowPosition() {
 }
 
 /**
- * @returns {$CancellablePromise<[number, number, boolean, boolean]>}
+ * @returns {$CancellablePromise<[number, number, boolean, boolean, boolean]>}
  */
 export function GetWindowSize() {
     return $Call.ByID(1827535281);
+}
+
+/**
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function IsTrayVisible() {
+    return $Call.ByID(924685362);
 }
 
 /**

@@ -1,6 +1,6 @@
 <script setup>
 import AppContent from './AppContent.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import usePreferencesStore from './stores/preferences.js'
 import useTailScaleStore from './stores/tailscale.js'
 import { useI18n } from 'vue-i18n'
@@ -9,11 +9,24 @@ import { Events } from '@wailsio/runtime'
 import { darkThemeOverrides, themeOverrides, themePresetOverrides } from '@/utils/theme.js'
 import { Info } from 'bindings/systemservice.js'
 import { Files } from 'bindings/tailscaleservice.js'
+import { replaceRefreshTimer } from '@/utils/refreshTimer.js'
 
 const prefStore = usePreferencesStore()
 const tailScaleStore = useTailScaleStore()
 const i18n = useI18n()
 const initializing = ref(true)
+watch(
+    () => prefStore.behavior.refreshInterval,
+    seconds => {
+        tailScaleStore.timer = replaceRefreshTimer(
+            tailScaleStore.timer,
+            () => tailScaleStore.load(),
+            seconds,
+        )
+    },
+    { immediate: true },
+)
+onUnmounted(() => clearInterval(tailScaleStore.timer))
 const activeThemeOverrides = computed(() => {
     const base = prefStore.isDark ? darkThemeOverrides : themeOverrides
     const preset = themePresetOverrides(prefStore.general.themePreset, prefStore.isDark)
@@ -46,10 +59,6 @@ onMounted(async () => {
         })
 
         await tailScaleStore.load();
-
-        tailScaleStore.timer = setInterval(() => {
-            // Force update (In Vue 3, it might not be necessary if reactive state is used correctly)
-        }, 30_000);
 
         Events.On('update_all', async () => await tailScaleStore.load());
         Events.On('update_files', async () => {

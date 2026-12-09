@@ -28,7 +28,7 @@ func main() {
 	sysSvc := services.System()
 	prefSvc := services.Preferences()
 	prefSvc.SetAppVersion(version)
-	width, height, maximised, nativeTitlebar := prefSvc.GetWindowSize()
+	width, height, maximised, nativeTitlebar, startMinimized := prefSvc.GetWindowSize()
 	startState := application.WindowStateNormal
 	if maximised {
 		startState = application.WindowStateMaximised
@@ -75,7 +75,7 @@ func main() {
 		MinHeight:        consts.DEFAULT_WINDOW_HEIGHT,
 		StartState:       startState,
 		Frameless:        !nativeTitlebar && runtime.GOOS != "darwin",
-		Hidden:           true,
+		Hidden:           startMinimized,
 		BackgroundType:   application.BackgroundTypeTranslucent,
 		BackgroundColour: application.NewRGBA(27, 38, 54, 0),
 		Permissions: map[application.PermissionType]application.Permission{
@@ -105,6 +105,10 @@ func main() {
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		x, y := window.Position()
 		prefSvc.SaveWindowPosition(x, y)
+		if !prefSvc.IsTrayVisible() {
+			app.Quit()
+			return
+		}
 		window.Hide()
 		event.Cancel()
 	})

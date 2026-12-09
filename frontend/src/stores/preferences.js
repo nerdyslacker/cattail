@@ -30,6 +30,10 @@ const usePreferencesStore = defineStore('preferences', {
             windowHeight: 0,
             windowMaximised: false,
             nativeTitlebar: true,
+            refreshInterval: 30,
+            startMinimized: false,
+            trayVisible: true,
+            trayAvailable: false,
         },
         general: {
             theme: 'auto',

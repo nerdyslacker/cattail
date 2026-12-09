@@ -1,6 +1,9 @@
 package types
 
-import "cattail/backend/consts"
+import (
+	"cattail/backend/consts"
+	"runtime"
+)
 
 const (
 	ExitNodeSelectionPrevious    = "previous"
@@ -26,10 +29,13 @@ type SSHCredential struct {
 func NewPreferences() Preferences {
 	return Preferences{
 		Behavior: PreferencesBehavior{
-			AsideWidth:     consts.DEFAULT_ASIDE_WIDTH,
-			WindowWidth:    consts.DEFAULT_WINDOW_WIDTH,
-			WindowHeight:   consts.DEFAULT_WINDOW_HEIGHT,
-			NativeTitlebar: true,
+			AsideWidth:      consts.DEFAULT_ASIDE_WIDTH,
+			WindowWidth:     consts.DEFAULT_WINDOW_WIDTH,
+			WindowHeight:    consts.DEFAULT_WINDOW_HEIGHT,
+			NativeTitlebar:  true,
+			RefreshInterval: 30,
+			TrayVisible:     true,
+			TrayAvailable:   TrayAvailable(),
 		},
 		General: PreferencesGeneral{
 			Theme:             "auto",
@@ -56,6 +62,21 @@ func NewPreferences() Preferences {
 	}
 }
 
+func TrayAvailable() bool {
+	return runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "windows"
+}
+
+func (p *Preferences) Normalize(trayAvailable bool) {
+	p.Behavior.RefreshInterval = min(30, max(1, p.Behavior.RefreshInterval))
+	p.Behavior.TrayAvailable = trayAvailable
+	if !trayAvailable {
+		p.Behavior.StartMinimized = false
+		p.Behavior.TrayVisible = false
+	} else if p.Behavior.StartMinimized {
+		p.Behavior.TrayVisible = true
+	}
+}
+
 type PreferencesBehavior struct {
 	AsideWidth      int  `json:"asideWidth" yaml:"aside_width"`
 	WindowWidth     int  `json:"windowWidth" yaml:"window_width"`
@@ -64,6 +85,10 @@ type PreferencesBehavior struct {
 	WindowPosX      int  `json:"windowPosX" yaml:"window_pos_x"`
 	WindowPosY      int  `json:"windowPosY" yaml:"window_pos_y"`
 	NativeTitlebar  bool `json:"nativeTitlebar" yaml:"native_titlebar"`
+	RefreshInterval int  `json:"refreshInterval" yaml:"refresh_interval"`
+	StartMinimized  bool `json:"startMinimized" yaml:"start_minimized"`
+	TrayVisible     bool `json:"trayVisible" yaml:"tray_visible"`
+	TrayAvailable   bool `json:"trayAvailable" yaml:"-"`
 }
 
 type PreferencesGeneral struct {

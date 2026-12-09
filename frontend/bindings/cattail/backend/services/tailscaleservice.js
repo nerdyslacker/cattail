@@ -227,6 +227,14 @@ export function SetExitNode(dnsName) {
 }
 
 /**
+ * @param {boolean} visible
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetTrayVisible(visible) {
+    return $Call.ByID(2880015232, visible);
+}
+
+/**
  * @returns {$CancellablePromise<void>}
  */
 export function Start() {

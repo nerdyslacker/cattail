@@ -59,6 +59,7 @@ func (p *PreferencesStorage) GetPreferences() (ret types.Preferences) {
 	ret.Behavior.AsideWidth = max(ret.Behavior.AsideWidth, consts.DEFAULT_ASIDE_WIDTH)
 	ret.Behavior.WindowWidth = max(ret.Behavior.WindowWidth, consts.MIN_WINDOW_WIDTH)
 	ret.Behavior.WindowHeight = max(ret.Behavior.WindowHeight, consts.MIN_WINDOW_HEIGHT)
+	ret.Normalize(types.TrayAvailable())
 	return
 }
 
@@ -108,6 +109,7 @@ func (p *PreferencesStorage) SetPreferences(pf *types.Preferences) error {
 	if len(pf.SshCredentials) == 0 {
 		pf.SshCredentials = p.getPreferences().SshCredentials
 	}
+	pf.Normalize(types.TrayAvailable())
 	return p.savePreferences(pf)
 }
 
@@ -122,6 +124,7 @@ func (p *PreferencesStorage) UpdatePreferences(values map[string]any) error {
 			return err
 		}
 	}
+	pf.Normalize(types.TrayAvailable())
 	log.Println("after save", pf)
 
 	return p.savePreferences(&pf)

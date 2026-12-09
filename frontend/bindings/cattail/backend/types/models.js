@@ -690,6 +690,34 @@ export class PreferencesBehavior {
              */
             this["nativeTitlebar"] = false;
         }
+        if (!("refreshInterval" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["refreshInterval"] = 0;
+        }
+        if (!("startMinimized" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["startMinimized"] = false;
+        }
+        if (!("trayVisible" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["trayVisible"] = false;
+        }
+        if (!("trayAvailable" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["trayAvailable"] = false;
+        }
 
         Object.assign(this, $$source);
     }

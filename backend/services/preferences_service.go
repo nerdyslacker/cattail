@@ -98,10 +98,11 @@ func (p *preferencesService) SaveWindowSize(width, height int, maximised bool) {
 	}
 }
 
-func (p *preferencesService) GetWindowSize() (width, height int, maximised, nativeTitlebar bool) {
+func (p *preferencesService) GetWindowSize() (width, height int, maximised, nativeTitlebar, startMinimized bool) {
 	data := p.pref.GetPreferences()
 	width, height = data.Behavior.WindowWidth, data.Behavior.WindowHeight
 	maximised, nativeTitlebar = data.Behavior.WindowMaximised, data.Behavior.NativeTitlebar
+	startMinimized = data.Behavior.StartMinimized
 	if width <= 0 {
 		width = consts.DEFAULT_WINDOW_WIDTH
 	}
@@ -142,6 +143,10 @@ func (p *preferencesService) SaveWindowPosition(x, y int) {
 			"behavior.windowPosY": y,
 		})
 	}
+}
+
+func (p *preferencesService) IsTrayVisible() bool {
+	return p.pref.GetPreferences().Behavior.TrayVisible
 }
 
 func (p *preferencesService) GetSSHCredential(deviceKey string) (resp types.JSResp) {

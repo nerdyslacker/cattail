@@ -27,6 +27,9 @@ const themePreset = ref('default')
 const font = ref('')
 const fontSize = ref(14)
 const nativeTitlebar = ref(false)
+const refreshInterval = ref(30)
+const startMinimized = ref(false)
+const trayVisible = ref(true)
 
 const visible = computed({
   get: () => props.show,
@@ -50,7 +53,15 @@ watch(() => props.show, show => {
   font.value = prefStore.general.font || ''
   fontSize.value = prefStore.general.fontSize || 14
   nativeTitlebar.value = prefStore.behavior.nativeTitlebar === true
+  refreshInterval.value = prefStore.behavior.refreshInterval || 30
+  startMinimized.value = prefStore.behavior.trayAvailable && prefStore.behavior.startMinimized === true
+  trayVisible.value = prefStore.behavior.trayAvailable && prefStore.behavior.trayVisible === true
 })
+
+const setStartMinimized = value => {
+  startMinimized.value = value
+  if (value) trayVisible.value = true
+}
 
 const save = async () => {
   saving.value = true
@@ -62,6 +73,10 @@ const save = async () => {
   prefStore.general.font = font.value
   prefStore.general.fontSize = size
   prefStore.behavior.nativeTitlebar = nativeTitlebar.value
+  prefStore.behavior.refreshInterval = Math.min(30, Math.max(1, Math.round(refreshInterval.value || 30)))
+  prefStore.behavior.startMinimized = prefStore.behavior.trayAvailable && startMinimized.value
+  prefStore.behavior.trayVisible = prefStore.behavior.trayAvailable
+    && (prefStore.behavior.startMinimized || trayVisible.value)
   try {
     if (!await prefStore.savePreferences()) {
       await prefStore.loadPreferences()
@@ -72,6 +87,7 @@ const save = async () => {
       await tailScaleStore.setControlURL(controlURL.value.trim())
       controlURLDirty.value = false
     }
+    await tailScaleStore.setTrayVisible(prefStore.behavior.trayVisible)
     if (isMacOS()) {
       message.info('Restart Cattail to apply the title bar setting')
     } else {
@@ -113,6 +129,44 @@ const browseTaildropDirectory = async () => {
             :disabled="tailscaleBusy"
             aria-label="Turn Tailscale on or off"
             @update:value="emit('toggle-tailscale', $event)" />
+        </div>
+        <div class="settings-row settings-row-inline">
+          <div>
+            <div class="settings-label">Start minimized</div>
+            <div class="settings-help">Open Cattail in the system tray.</div>
+          </div>
+          <n-switch
+            :value="startMinimized"
+            :disabled="!prefStore.behavior.trayAvailable"
+            aria-label="Start Cattail minimized"
+            @update:value="setStartMinimized" />
+        </div>
+        <div class="settings-row settings-row-inline">
+          <div>
+            <div class="settings-label">Tray icon</div>
+            <div class="settings-help">
+              {{ startMinimized ? 'Required when starting minimized.' : 'Show Cattail in the system tray.' }}
+            </div>
+          </div>
+          <n-switch
+            v-model:value="trayVisible"
+            :disabled="startMinimized || !prefStore.behavior.trayAvailable"
+            aria-label="Show tray icon" />
+        </div>
+        <div class="settings-row settings-row-inline">
+          <div>
+            <div class="settings-label">Refresh interval</div>
+            <div class="settings-help">How often peer status is refreshed.</div>
+          </div>
+          <n-input-number
+            v-model:value="refreshInterval"
+            class="refresh-interval"
+            :min="1"
+            :max="30"
+            :step="1"
+            aria-label="Refresh interval in seconds">
+            <template #suffix>seconds</template>
+          </n-input-number>
         </div>
         <n-divider />
         <div class="settings-label">Exit node selection</div>
@@ -220,5 +274,9 @@ const browseTaildropDirectory = async () => {
   padding: 10px 12px;
   border: 1px solid v-bind('prefStore.isDark ? "#ffffff24" : "#0000001f"');
   border-radius: 4px;
+}
+
+.refresh-interval {
+  width: 150px;
 }
 </style>

@@ -179,6 +179,10 @@ func (ts *trayService) Update(state trayState) {
 	ts.applyState()
 }
 
+func (ts *trayService) Destroy() {
+	ts.tray.Destroy()
+}
+
 func sameTrayProfiles(a, b []trayProfile) bool {
 	if len(a) != len(b) {
 		return false

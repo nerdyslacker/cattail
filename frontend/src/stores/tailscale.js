@@ -29,6 +29,7 @@ import {
     Stop,
     GetStatus,
     UpdateStatus,
+    SetTrayVisible,
 } from 'bindings/tailscaleservice.js'
 // import humanizeDuration from 'humanize-duration'
 
@@ -85,6 +86,9 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         },
         async updateStatus(prevOnline) {
             return await UpdateStatus(prevOnline)
+        },
+        async setTrayVisible(visible) {
+            await SetTrayVisible(visible)
         },
         async switchAccount(name) {
             await SwitchTo(name)
