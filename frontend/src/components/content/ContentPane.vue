@@ -234,41 +234,94 @@ const handleTabClose = (tabName) => {
         <n-scrollbar>
           <n-space v-if="selected_peer != null" vertical style="padding: 0 10px 25px 10px;">
             <n-card ref="detailsCard" title="Information" size="small">
-              <n-descriptions class="peer-details" :column="detailsColumns" label-placement="left" bordered size="small">
-                <n-descriptions-item label="Hostname">
-                  <div class="detail-value">
-                    <n-ellipsis>{{ selected_peer.name }}</n-ellipsis>
-                    <n-button text aria-label="Copy hostname" @click="tailScaleStore.copyClipboard(selected_peer.name)">
-                      <n-icon :component="CopyRegular" size="14" />
+              <n-list :class="['peer-details', { 'peer-details--single': detailsColumns === 1 }]" hoverable>
+                <n-list-item class="detail-wide">
+                  <template #prefix><n-tag>Addresses</n-tag></template>
+                  <n-flex class="detail-list" :size="6">
+                    <n-button v-for="ip in selected_peer.ips" :key="ip" size="tiny" type="primary" ghost
+                      @click="tailScaleStore.copyClipboard(ip)">
+                      {{ ip }}
                     </n-button>
+                  </n-flex>
+                </n-list-item>
+                <n-list-item class="detail-wide">
+                  <template #prefix><n-tag>Tailscale ID</n-tag></template>
+                  <template #suffix>
+                    <n-button aria-label="Copy Tailscale ID" @click="tailScaleStore.copyClipboard(selected_peer.id)">
+                      <n-icon :component="CopyRegular" size="16" />
+                    </n-button>
+                  </template>
+                  <div class="detail-value">
+                    <n-ellipsis class="detail-text">{{ selected_peer.id }}</n-ellipsis>
                   </div>
-                </n-descriptions-item>
-                <n-descriptions-item label="OS">
+                </n-list-item>
+                <n-list-item class="detail-wide">
+                  <template #prefix><n-tag>DNS name</n-tag></template>
+                  <template #suffix>
+                    <n-button aria-label="Copy DNS name" @click="tailScaleStore.copyClipboard(selected_peer.dns_name)">
+                      <n-icon :component="CopyRegular" size="16" />
+                    </n-button>
+                  </template>
+                  <div class="detail-value">
+                    <n-ellipsis class="detail-text">{{ selected_peer.dns_name }}</n-ellipsis>
+                  </div>
+                </n-list-item>
+                <n-list-item v-if="selected_peer.public_key" class="detail-wide">
+                  <template #prefix><n-tag>Public key</n-tag></template>
+                  <template #suffix>
+                    <n-button aria-label="Copy public key" @click="tailScaleStore.copyClipboard(selected_peer.public_key)">
+                      <n-icon :component="CopyRegular" size="16" />
+                    </n-button>
+                  </template>
+                  <div class="detail-value">
+                    <n-ellipsis class="detail-text">{{ selected_peer.public_key }}</n-ellipsis>
+                  </div>
+                </n-list-item>
+                <n-list-item class="detail-left">
+                  <template #prefix><n-tag>Hostname</n-tag></template>
+                  <template #suffix>
+                    <n-button aria-label="Copy hostname" @click="tailScaleStore.copyClipboard(selected_peer.name)">
+                      <n-icon :component="CopyRegular" size="16" />
+                    </n-button>
+                  </template>
+                  <div class="detail-value">
+                    <n-ellipsis class="detail-text">{{ selected_peer.name }}</n-ellipsis>
+                  </div>
+                </n-list-item>
+                <n-list-item class="detail-right">
+                  <template #prefix><n-tag>OS</n-tag></template>
                   <div class="detail-value">{{ selected_peer.os }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Created">
+                </n-list-item>
+                <n-list-item class="detail-left">
+                  <template #prefix><n-tag>Created</n-tag></template>
                   <div class="detail-value">{{ formatTimestamp(selected_peer.created_at) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Last seen">
+                </n-list-item>
+                <n-list-item class="detail-right">
+                  <template #prefix><n-tag>Last seen</n-tag></template>
                   <div class="detail-value">
                     {{ selected_peer.dns_name === tailScaleStore.self.dns_name || selected_peer.online
                       ? 'now'
                       : formatTimestamp(selected_peer.last_seen) }}
                   </div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Last update">
+                </n-list-item>
+                <n-list-item class="detail-left">
+                  <template #prefix><n-tag>Last update</n-tag></template>
                   <div class="detail-value">{{ formatTimestamp(selected_peer.last_write) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Last handshake">
+                </n-list-item>
+                <n-list-item class="detail-right">
+                  <template #prefix><n-tag>Last handshake</n-tag></template>
                   <div class="detail-value">{{ formatTimestamp(selected_peer.last_handshake) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Received">
+                </n-list-item>
+                <n-list-item class="detail-left">
+                  <template #prefix><n-tag>Received</n-tag></template>
                   <div class="detail-value">{{ formatBytes(selected_peer.rx_bytes) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Sent">
+                </n-list-item>
+                <n-list-item class="detail-right">
+                  <template #prefix><n-tag>Sent</n-tag></template>
                   <div class="detail-value">{{ formatBytes(selected_peer.tx_bytes) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item v-if="selected_peer.location" label="Location" :span="detailsColumns">
+                </n-list-item>
+                <n-list-item v-if="selected_peer.location" class="detail-wide">
+                  <template #prefix><n-tag>Location</n-tag></template>
                   <div class="detail-value">
                     {{ [selected_peer.location.city, selected_peer.location.country].filter(Boolean).join(', ') }}
                     <n-tag v-if="selected_peer.location.city_code" size="small">
@@ -278,57 +331,25 @@ const handleTabClose = (tabName) => {
                       {{ selected_peer.location.country_code }}
                     </n-tag>
                   </div>
-                </n-descriptions-item>
-                <n-descriptions-item v-if="selected_peer.tags?.length" label="Tags" :span="detailsColumns">
-                  <n-flex class="detail-list" :size="6" justify="end">
+                </n-list-item>
+                <n-list-item v-if="selected_peer.tags?.length" class="detail-wide">
+                  <template #prefix><n-tag>Tags</n-tag></template>
+                  <n-flex class="detail-list" :size="6">
                     <n-tag v-for="tag in selected_peer.tags" :key="tag" size="small">
                       {{ tag }}
                     </n-tag>
                   </n-flex>
-                </n-descriptions-item>
-                <n-descriptions-item v-if="selected_peer.public_key" label="Public key" :span="detailsColumns">
-                  <div class="detail-value">
-                    <n-ellipsis class="detail-text">{{ selected_peer.public_key }}</n-ellipsis>
-                    <n-button text aria-label="Copy public key"
-                      @click="tailScaleStore.copyClipboard(selected_peer.public_key)">
-                      <n-icon :component="CopyRegular" size="14" />
-                    </n-button>
-                  </div>
-                </n-descriptions-item>
-                <n-descriptions-item v-if="selected_peer.routes?.length" label="Primary routes" :span="detailsColumns">
-                  <n-flex class="detail-list" :size="6" justify="end">
+                </n-list-item>
+                <n-list-item v-if="selected_peer.routes?.length" class="detail-wide">
+                  <template #prefix><n-tag>Primary routes</n-tag></template>
+                  <n-flex class="detail-list" :size="6">
                     <n-button v-for="route in selected_peer.routes" :key="route" size="tiny"
                       :aria-label="`Copy primary route ${route}`" @click="tailScaleStore.copyClipboard(route)">
                       {{ route }}
                     </n-button>
                   </n-flex>
-                </n-descriptions-item>
-                <n-descriptions-item label="DNS name" :span="detailsColumns">
-                  <div class="detail-value">
-                    <n-ellipsis class="detail-text">{{ selected_peer.dns_name }}</n-ellipsis>
-                    <n-button text aria-label="Copy DNS name" @click="tailScaleStore.copyClipboard(selected_peer.dns_name)">
-                      <n-icon :component="CopyRegular" size="14" />
-                    </n-button>
-                  </div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Tailscale ID" :span="detailsColumns">
-                  <div class="detail-value">
-                    <n-ellipsis class="detail-text">{{ selected_peer.id }}</n-ellipsis>
-                    <n-button text aria-label="Copy Tailscale ID" @click="tailScaleStore.copyClipboard(selected_peer.id)">
-                      <n-icon :component="CopyRegular" size="14" />
-                    </n-button>
-                  </div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Addresses" :span="detailsColumns">
-                  <n-flex class="detail-list" :size="6" justify="end">
-                    <n-button v-for="ip in selected_peer.ips" :key="ip" size="tiny"
-                      @click="tailScaleStore.copyClipboard(ip)">
-                      {{ ip }}
-                    </n-button>
-                  </n-flex>
-                </n-descriptions-item>
-                <n-descriptions-item />
-              </n-descriptions>
+                </n-list-item>
+              </n-list>
               <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
                 <n-divider></n-divider>
                 <n-flex justify="center">
@@ -341,53 +362,6 @@ const handleTabClose = (tabName) => {
                   </n-button>
                 </n-flex>
               </n-space>
-            </n-card>
-            <n-card v-if="selected_peer.dns_name === tailScaleStore.self.dns_name" title="Network Check" size="small">
-              <template #header-extra>
-                <n-button size="small" :loading="tailScaleStore.networkCheckRunning"
-                  :disabled="tailScaleStore.networkCheckRunning" @click="runNetworkCheck">
-                  Run check
-                </n-button>
-              </template>
-              <n-text v-if="networkCheck == null" depth="3">Not run yet</n-text>
-              <n-descriptions v-else class="network-check" :column="detailsColumns" label-placement="left" bordered
-                size="small">
-                <n-descriptions-item label="Last run">
-                  <div class="detail-value">{{ new Date(networkCheck.ran_at).toLocaleString() }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="UDP">
-                  <div class="detail-value">{{ formatCheck(networkCheck.udp) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="IPv4">
-                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv4, networkCheck.ipv4_address) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="IPv6">
-                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv6, networkCheck.ipv6_address) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="UPnP">
-                  <div class="detail-value">{{ formatCheck(networkCheck.upnp) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="PMP">
-                  <div class="detail-value">{{ formatCheck(networkCheck.pmp) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="PCP">
-                  <div class="detail-value">{{ formatCheck(networkCheck.pcp) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Captive portal">
-                  <div class="detail-value">{{ formatCheck(networkCheck.captive_portal) }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="Preferred DERP" :span="detailsColumns">
-                  <div class="detail-value">{{ networkCheck.preferred_derp }}</div>
-                </n-descriptions-item>
-                <n-descriptions-item label="DERP latencies" :span="detailsColumns">
-                  <n-flex class="latency-list" :size="6" justify="end">
-                    <n-tag v-for="item in networkCheck.derp_latencies" :key="item.region" size="small">
-                      {{ item.region }} · {{ item.latency }}
-                    </n-tag>
-                    <n-text v-if="networkCheck.derp_latencies.length === 0" depth="3">Unavailable</n-text>
-                  </n-flex>
-                </n-descriptions-item>
-              </n-descriptions>
             </n-card>
             <n-card title="Options" size="small">
               <n-list hoverable>
@@ -476,6 +450,53 @@ const handleTabClose = (tabName) => {
                   <p style="text-align: center;">No advertised routes</p>
                 </n-list-item>
               </n-list>
+            </n-card>
+            <n-card v-if="selected_peer.dns_name === tailScaleStore.self.dns_name" title="Network Check" size="small">
+              <template #header-extra>
+                <n-button size="small" :loading="tailScaleStore.networkCheckRunning"
+                  :disabled="tailScaleStore.networkCheckRunning" @click="runNetworkCheck">
+                  Run check
+                </n-button>
+              </template>
+              <n-text v-if="networkCheck == null" depth="3">Not run yet</n-text>
+              <n-descriptions v-else class="network-check" :column="detailsColumns" label-placement="left" bordered
+                size="small">
+                <n-descriptions-item label="Last run">
+                  <div class="detail-value">{{ new Date(networkCheck.ran_at).toLocaleString() }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="UDP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.udp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="IPv4">
+                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv4, networkCheck.ipv4_address) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="IPv6">
+                  <div class="detail-value">{{ formatIPCheck(networkCheck.ipv6, networkCheck.ipv6_address) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="UPnP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.upnp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="PMP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.pmp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="PCP">
+                  <div class="detail-value">{{ formatCheck(networkCheck.pcp) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Captive portal">
+                  <div class="detail-value">{{ formatCheck(networkCheck.captive_portal) }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="Preferred DERP" :span="detailsColumns">
+                  <div class="detail-value">{{ networkCheck.preferred_derp }}</div>
+                </n-descriptions-item>
+                <n-descriptions-item label="DERP latencies" :span="detailsColumns">
+                  <n-flex class="latency-list" :size="6" justify="end">
+                    <n-tag v-for="item in networkCheck.derp_latencies" :key="item.region" size="small">
+                      {{ item.region }} · {{ item.latency }}
+                    </n-tag>
+                    <n-text v-if="networkCheck.derp_latencies.length === 0" depth="3">Unavailable</n-text>
+                  </n-flex>
+                </n-descriptions-item>
+              </n-descriptions>
             </n-card>
           </n-space>
           <n-space v-else vertical>
@@ -580,16 +601,28 @@ const handleTabClose = (tabName) => {
 }
 
 .peer-details {
-  :deep(.n-descriptions-table) {
-    table-layout: fixed;
+  display: grid;
+  grid-auto-flow: row dense;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  :deep(.detail-left) {
+    grid-column: 1;
   }
 
-  :deep(.n-descriptions-table-header) {
-    width: 7.5rem;
+  :deep(.detail-right) {
+    grid-column: 2;
   }
 
-  :deep(.n-descriptions-table-row:last-child) {
-    display: none;
+  :deep(.detail-wide) {
+    grid-column: 1 / -1;
+  }
+
+  :deep(.n-list-item__main) {
+    min-width: 0;
+  }
+
+  &--single {
+    display: block;
   }
 }
 
@@ -597,10 +630,10 @@ const handleTabClose = (tabName) => {
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 6px;
   overflow: hidden;
-  text-align: right;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
