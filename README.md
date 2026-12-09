@@ -48,7 +48,7 @@
 - [x] Include/exclude peer tag filters
 - [ ] Peer ping with latency and direct/DERP path history
 - [ ] Advanced Tailscale security, firewall, and management settings
-- [ ] Notifications when peers join or leave the tailnet
+- [x] Notifications when peers join or leave the tailnet
 - [ ] Live traffic speed graphs
 - [ ] Full UI internationalization
 

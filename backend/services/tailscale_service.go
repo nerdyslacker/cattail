@@ -43,6 +43,8 @@ type tailScaleService struct {
 	sshMu       sync.Mutex
 	netcheckMu  sync.Mutex
 	trayMu      sync.Mutex
+	statusMu    sync.Mutex
+	peerTracker peerChangeTracker
 }
 
 type exitNodeClient interface {
@@ -698,6 +700,9 @@ func setUseExitNodeWithSelection(ctx context.Context, client exitNodeClient, ena
 }
 
 func (tailSvc *tailScaleService) currentTrayState() trayState {
+	tailSvc.statusMu.Lock()
+	defer tailSvc.statusMu.Unlock()
+
 	status, err := tailSvc.client.Status(tailSvc.ctx)
 	if err != nil {
 		log.Printf("get tray status: %v", err)
@@ -708,6 +713,7 @@ func (tailSvc *tailScaleService) currentTrayState() trayState {
 		log.Printf("get tray profiles: %v", err)
 		return deriveTrayState(status, ipn.LoginProfile{}, nil)
 	}
+	tailSvc.notifyPeerChanges(string(current.ID), status)
 	return deriveTrayState(status, current, profiles)
 }
 
