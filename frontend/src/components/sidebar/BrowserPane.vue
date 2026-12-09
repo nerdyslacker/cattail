@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import useTailScaleStore from '../../stores/tailscale.js'
 import OsIcon from '@/components/common/OsIcon.vue'
 import { filterPeers } from '@/utils/peerFilters.js'
+import { Filter } from '@vicons/fa'
 
 const props = defineProps({
 
@@ -14,6 +15,31 @@ const tailScaleStore = useTailScaleStore()
 const search = ref('')
 const searchInput = ref(null)
 const showOffline = ref(true)
+const includedTags = ref([])
+const excludedTags = ref([])
+
+const tagOptions = computed(() => [...new Set(
+    (tailScaleStore.namespaces ?? []).flatMap(namespace =>
+        namespace.peers.flatMap(peer => peer.tags ?? [])
+    )
+)].sort((a, b) => a.localeCompare(b)).map(tag => ({ label: tag, value: tag })))
+
+const activeTagFilterCount = computed(() => includedTags.value.length + excludedTags.value.length)
+
+const updateIncludedTags = tags => {
+    includedTags.value = tags ?? []
+    excludedTags.value = excludedTags.value.filter(tag => !includedTags.value.includes(tag))
+}
+
+const updateExcludedTags = tags => {
+    excludedTags.value = tags ?? []
+    includedTags.value = includedTags.value.filter(tag => !excludedTags.value.includes(tag))
+}
+
+const clearTagFilters = () => {
+    includedTags.value = []
+    excludedTags.value = []
+}
 
 const selectPeer = peer => tailScaleStore.selectPeer(peer)
 
@@ -47,7 +73,7 @@ const namespaces = computed(() => {
         })
         return {
             ...namespace,
-            peers: filterPeers(sortedPeers, search.value, showOffline.value)
+            peers: filterPeers(sortedPeers, search.value, showOffline.value, includedTags.value, excludedTags.value)
         }
     }).filter(namespace => namespace.peers.length)
 });
@@ -66,6 +92,44 @@ const namespaces = computed(() => {
                     clearable
                     placeholder="Search peers"
                 />
+                <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
+                    <template #trigger>
+                        <n-badge :value="activeTagFilterCount" :show="activeTagFilterCount > 0" :offset="[-3, 3]">
+                            <n-button quaternary circle aria-label="Filter peers by tag">
+                                <template #icon>
+                                    <n-icon :component="Filter" />
+                                </template>
+                            </n-button>
+                        </n-badge>
+                    </template>
+                    <div class="tag-filter-panel">
+                        <span class="tag-filter-label">Include tags</span>
+                        <n-select
+                            :value="includedTags"
+                            :options="tagOptions"
+                            multiple
+                            clearable
+                            filterable
+                            aria-label="Include tags"
+                            placeholder="Any tag"
+                            @update:value="updateIncludedTags"
+                        />
+                        <span class="tag-filter-label">Exclude tags</span>
+                        <n-select
+                            :value="excludedTags"
+                            :options="tagOptions"
+                            multiple
+                            clearable
+                            filterable
+                            aria-label="Exclude tags"
+                            placeholder="No exclusions"
+                            @update:value="updateExcludedTags"
+                        />
+                        <n-button v-if="activeTagFilterCount" text size="small" @click="clearTagFilters">
+                            Clear tag filters
+                        </n-button>
+                    </div>
+                </n-popover>
                 <n-flex class="offline-filter" align="center" :wrap="false">
                     <span>Show all</span>
                     <n-switch v-model:value="showOffline" aria-label="Show all peers" />
@@ -129,6 +193,11 @@ const namespaces = computed(() => {
                                     </n-tag>
                                     <n-tag v-else-if="peer.exit_node_option" size="small" round type="warning">
                                         Exit node
+                                    </n-tag>
+                                </n-flex>
+                                <n-flex v-if="peer.tags?.length" class="peer-tags" :size="4">
+                                    <n-tag v-for="tag in peer.tags" :key="tag" size="small" :bordered="false">
+                                        {{ tag }}
                                     </n-tag>
                                 </n-flex>
                             </n-thing>
@@ -207,6 +276,21 @@ const namespaces = computed(() => {
 .offline-filter {
     flex-shrink: 0;
     white-space: nowrap;
+}
+
+.tag-filter-panel {
+    display: grid;
+    gap: 8px;
+    width: 260px;
+}
+
+.tag-filter-label {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.peer-tags {
+    margin-top: 4px;
 }
 
 .nav-pane-top {

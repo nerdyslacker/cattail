@@ -43,7 +43,7 @@
 - [x] Light, dark, and preset themes with font and title-bar settings
 - [x] Single-instance application behavior
 - [ ] Mullvad exit-node browsing by country and city
-- [ ] Include/exclude peer tag filters
+- [x] Include/exclude peer tag filters
 - [ ] Peer ping with latency and direct/DERP path history
 - [ ] Advanced Tailscale security, firewall, and management settings
 - [ ] Configurable refresh, startup, and tray behavior
