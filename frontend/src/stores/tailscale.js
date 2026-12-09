@@ -30,6 +30,7 @@ import {
     GetStatus,
     UpdateStatus,
     SetTrayVisible,
+    PingPeer,
 } from 'bindings/tailscaleservice.js'
 // import humanizeDuration from 'humanize-duration'
 
@@ -133,6 +134,9 @@ const useTailScaleStore = defineStore('tailScaleStore', {
             } finally {
                 this.networkCheckRunning = false
             }
+        },
+        pingPeer(address) {
+            return PingPeer(address)
         },
         async setControlURL(controlURL) {
             await SetControlURL(controlURL)

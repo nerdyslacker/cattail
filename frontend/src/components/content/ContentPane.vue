@@ -10,6 +10,7 @@ import SSHCredentialsDialog from './SSHCredentialsDialog.vue'
 import SSHTerminal from './SSHTerminal.vue'
 import IconButton from '@/components/common/IconButton.vue'
 import { nextSSHSessionId } from '@/utils/sshSessions.js'
+import { appendPingSample, createPeerPingLoop } from '@/utils/peerPing.js'
 
 const emit = defineEmits(['open-settings'])
 
@@ -192,6 +193,42 @@ const showSSHDialog = ref(false)
 const sshTargetPeer = ref(null)
 const activeTab = ref('general')
 const sshSubTab = ref(null)
+const pingRunning = ref(false)
+const pingLatest = ref(null)
+const pingHistory = ref([])
+let pingLoop = null
+
+const isSelectedSelf = computed(() => selected_peer.value?.id === tailScaleStore.self?.id)
+const pingAvailable = computed(() => !isSelectedSelf.value && selected_peer.value?.online && selected_peer.value?.ips?.length)
+const pingMax = computed(() => Math.max(1, ...pingHistory.value.filter(value => value !== null)))
+const pingBarHeight = value => value === null ? '0' : `${Math.max(6, value / pingMax.value * 100)}%`
+
+const stopPing = () => {
+  pingLoop?.stop()
+  pingLoop = null
+  pingRunning.value = false
+}
+
+const startPing = () => {
+  if (!pingAvailable.value || pingRunning.value) return
+  const address = selected_peer.value.ips[0]
+  pingLoop = createPeerPingLoop({
+    ping: () => tailScaleStore.pingPeer(address),
+    onResult: result => {
+      pingLatest.value = result
+      pingHistory.value = appendPingSample(pingHistory.value, result.success ? result.latency_ms : null)
+      if (!result.success) pingRunning.value = false
+    },
+    onError: error => {
+      pingLatest.value = { success: false, error: String(error) }
+      pingRunning.value = false
+    },
+  })
+  pingRunning.value = true
+  pingLoop.start()
+}
+
+const togglePing = () => pingRunning.value ? stopPing() : startPing()
 
 const openSSHDialog = () => {
   sshTargetPeer.value = selected_peer.value
@@ -217,6 +254,22 @@ watch(() => tailScaleStore.peerSelectionVersion, () => {
   activeTab.value = 'general'
 })
 
+watch(() => selected_peer.value?.id, () => {
+  stopPing()
+  pingLatest.value = null
+  pingHistory.value = []
+})
+
+watch(activeTab, tab => {
+  if (tab !== 'general') stopPing()
+})
+
+watch(pingAvailable, available => {
+  if (!available) stopPing()
+})
+
+onBeforeUnmount(stopPing)
+
 const handleTabClose = (tabName) => {
   if (tabName.startsWith('ssh-')) {
     const sessionId = tabName.substring(4)
@@ -232,7 +285,7 @@ const handleTabClose = (tabName) => {
       tab-style="padding-left: 10px; padding-right: 10px;" animated @close="handleTabClose">
       <n-tab-pane name="general" tab="General">
         <n-scrollbar>
-          <n-space v-if="selected_peer != null" vertical style="padding: 0 10px 25px 10px;">
+          <n-space v-if="selected_peer != null" vertical :wrap-item="false" style="padding: 0 10px 25px 10px;">
             <n-card ref="detailsCard" title="Information" size="small">
               <n-list :class="['peer-details', { 'peer-details--single': detailsColumns === 1 }]" hoverable>
                 <n-list-item class="detail-wide">
@@ -340,15 +393,6 @@ const handleTabClose = (tabName) => {
                     </n-tag>
                   </n-flex>
                 </n-list-item>
-                <n-list-item v-if="selected_peer.routes?.length" class="detail-wide">
-                  <template #prefix><n-tag>Primary routes</n-tag></template>
-                  <n-flex class="detail-list" :size="6">
-                    <n-button v-for="route in selected_peer.routes" :key="route" size="tiny"
-                      :aria-label="`Copy primary route ${route}`" @click="tailScaleStore.copyClipboard(route)">
-                      {{ route }}
-                    </n-button>
-                  </n-flex>
-                </n-list-item>
               </n-list>
               <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
                 <n-divider></n-divider>
@@ -418,8 +462,8 @@ const handleTabClose = (tabName) => {
                 </n-list-item>
               </n-list>
             </n-card>
-            <n-card title="Advertised Routes" size="small">
-              <template #header-extra v-if="selected_peer.dns_name === tailScaleStore.self.dns_name">
+            <n-card v-if="isSelectedSelf" title="Advertised Routes" size="small">
+              <template #header-extra>
                 <n-button @click="showModal = true">
                   <n-icon :component="Plus" size="16" :depth="1" />
                 </n-button>
@@ -440,7 +484,7 @@ const handleTabClose = (tabName) => {
               <n-list hoverable>
                 <n-list-item v-for="route in selected_peer.advertised_routes">
                   {{ route }}
-                  <template #suffix v-if="selected_peer.dns_name === tailScaleStore.self.dns_name">
+                  <template #suffix>
                     <n-button @click="onClickRemoveRoute(route)">
                       <n-icon :component="TrashAlt" size="16" :depth="1" />
                     </n-button>
@@ -497,6 +541,31 @@ const handleTabClose = (tabName) => {
                   </n-flex>
                 </n-descriptions-item>
               </n-descriptions>
+            </n-card>
+            <n-card v-if="!isSelectedSelf" title="Ping" size="small">
+              <template #header-extra>
+                <n-button size="small" :type="pingRunning ? 'error' : 'primary'"
+                  :disabled="!pingAvailable && !pingRunning" @click="togglePing">
+                  {{ pingRunning ? 'Stop' : 'Start' }}
+                </n-button>
+              </template>
+              <n-flex vertical :size="8">
+                <n-flex justify="space-between" align="center" :wrap="false" aria-live="polite">
+                  <n-text v-if="!selected_peer.online" depth="3">Peer is offline</n-text>
+                  <n-text v-else-if="pingLatest?.success">
+                    {{ pingLatest.latency_ms.toFixed(1) }} ms
+                  </n-text>
+                  <n-text v-else-if="pingLatest?.error" type="error">{{ pingLatest.error }}</n-text>
+                  <n-text v-else depth="3">{{ pingRunning ? 'Pinging…' : 'Not pinged yet' }}</n-text>
+                  <n-tag v-if="pingLatest?.success" size="small">{{ pingLatest.path }}</n-tag>
+                </n-flex>
+                <div v-if="pingHistory.length" class="ping-history" role="img"
+                  :aria-label="`Latency history with ${pingHistory.length} samples`">
+                  <span v-for="(sample, index) in pingHistory" :key="index" class="ping-sample"
+                    :class="{ 'ping-sample--failed': sample === null }" :style="{ height: pingBarHeight(sample) }"
+                    :title="sample === null ? 'No reply' : `${sample.toFixed(1)} ms`" />
+                </div>
+              </n-flex>
             </n-card>
           </n-space>
           <n-space v-else vertical>
@@ -655,6 +724,25 @@ const handleTabClose = (tabName) => {
 
 .latency-list {
   width: 100%;
+}
+
+.ping-history {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 72px;
+}
+
+.ping-sample {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 12px;
+  background: v-bind('themeVars.primaryColor');
+}
+
+.ping-sample--failed {
+  height: 2px !important;
+  background: v-bind('themeVars.errorColor');
 }
 </style>
 

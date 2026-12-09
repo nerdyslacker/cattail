@@ -46,7 +46,7 @@
 - [x] Configurable tray visibility
 - [ ] Mullvad exit-node browsing by country and city
 - [x] Include/exclude peer tag filters
-- [ ] Peer ping with latency and direct/DERP path history
+- [x] Peer ping with latency and direct/DERP path history
 - [ ] Advanced Tailscale security, firewall, and management settings
 - [x] Notifications when peers join or leave the tailnet
 - [ ] Live traffic speed graphs

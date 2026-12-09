@@ -10,6 +10,7 @@ export {
     NetworkCheckLatency,
     Peer,
     PeerLocation,
+    PeerPingResult,
     Preferences,
     PreferencesBehavior,
     PreferencesCli,

@@ -154,10 +154,13 @@ export function NetworkCheck() {
 }
 
 /**
- * @returns {$CancellablePromise<void>}
+ * @param {string} address
+ * @returns {$CancellablePromise<types$0.PeerPingResult>}
  */
-export function PingPeers() {
-    return $Call.ByID(3454081723);
+export function PingPeer(address) {
+    return $Call.ByID(1935203146, address).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType6($result);
+    }));
 }
 
 /**
@@ -206,7 +209,7 @@ export function SelectDirectory() {
  */
 export function Self() {
     return $Call.ByID(3047749604).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType7($result);
     }));
 }
 
@@ -296,4 +299,5 @@ const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = types$0.Namespace.createFrom;
 const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = types$0.NetworkCheck.createFrom;
-const $$createType6 = types$0.Peer.createFrom;
+const $$createType6 = types$0.PeerPingResult.createFrom;
+const $$createType7 = types$0.Peer.createFrom;

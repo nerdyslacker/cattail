@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/netip"
@@ -53,6 +54,10 @@ type exitNodeClient interface {
 	EditPrefs(context.Context, *ipn.MaskedPrefs) (*ipn.Prefs, error)
 }
 
+type peerPinger interface {
+	Ping(context.Context, netip.Addr, tailcfg.PingType) (*ipnstate.PingResult, error)
+}
+
 func TailScaleService() *tailScaleService {
 	svc := &tailScaleService{}
 	return svc
@@ -93,8 +98,6 @@ func (tailSvc *tailScaleService) ServiceStartup(ctx context.Context, _ applicati
 
 	go tailSvc.watchFiles()
 	go tailSvc.watchIPN()
-	// go tailSvc.pingPeers()
-
 	if types.TrayAvailable() && Preferences().pref.GetPreferences().Behavior.TrayVisible {
 		tailSvc.initTray()
 	}
@@ -137,46 +140,49 @@ func (tailSvc *tailScaleService) initTrayLocked() {
 	}
 }
 
-func (tailSvc *tailScaleService) PingPeers() {
-	for {
-		status, err := tailSvc.client.Status(tailSvc.ctx)
-		if err != nil {
-			log.Println("Getting client status", err)
-			time.Sleep(time.Second * 10)
-			continue
+func (tailSvc *tailScaleService) PingPeer(address string) types.PeerPingResult {
+	ctx, cancel := context.WithTimeout(tailSvc.ctx, 5*time.Second)
+	defer cancel()
+	return pingPeer(ctx, &tailSvc.client, address)
+}
+
+func pingPeer(ctx context.Context, client peerPinger, address string) types.PeerPingResult {
+	ip, err := netip.ParseAddr(address)
+	if err != nil {
+		return types.PeerPingResult{Error: "Invalid peer address"}
+	}
+
+	result, err := client.Ping(ctx, ip, tailcfg.PingDisco)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return types.PeerPingResult{Error: "Ping timed out"}
+	}
+	if errors.Is(err, context.Canceled) {
+		return types.PeerPingResult{Error: "Ping canceled"}
+	}
+	if err != nil {
+		return types.PeerPingResult{Error: err.Error()}
+	}
+	if result == nil {
+		return types.PeerPingResult{Error: "Ping returned no result"}
+	}
+	if result.Err != "" {
+		return types.PeerPingResult{Error: result.Err}
+	}
+
+	path := "Direct"
+	if result.PeerRelay != "" {
+		path = "Peer relay"
+	} else if result.DERPRegionID != 0 {
+		path = "DERP"
+		if result.DERPRegionCode != "" {
+			path += " (" + result.DERPRegionCode + ")"
 		}
+	}
 
-		for _, nodeKey := range status.Peers() {
-			peer := status.Peer[nodeKey]
-			if len(peer.TailscaleIPs) == 0 {
-				log.Printf("Peer %s doesn't have any IPs", peer.DNSName)
-				continue
-			}
-
-			log.Printf("Pinging %s", peer.TailscaleIPs[0])
-
-			ctx, cancelFn := context.WithCancel(tailSvc.ctx)
-			done := make(chan struct{}, 1)
-
-			go func() {
-				select {
-				case <-done:
-				case <-time.After(time.Second * 5):
-					cancelFn()
-				}
-			}()
-
-			res, err := tailSvc.client.Ping(ctx, peer.TailscaleIPs[0], tailcfg.PingICMP)
-			if err != nil {
-				log.Printf("Unable to ping %s: %s\n", peer.TailscaleIPs[0], err)
-			}
-
-			done <- struct{}{}
-
-			log.Println("Ping result", res)
-		}
-
-		time.Sleep(time.Second * 30)
+	return types.PeerPingResult{
+		Success:   true,
+		LatencyMS: result.LatencySeconds * 1000,
+		Path:      path,
 	}
 }
 

@@ -548,6 +548,55 @@ export class PeerLocation {
     }
 }
 
+export class PeerPingResult {
+    /**
+     * Creates a new PeerPingResult instance.
+     * @param {Partial<PeerPingResult>} [$$source = {}] - The source object to create the PeerPingResult.
+     */
+    constructor($$source = {}) {
+        if (!("success" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["success"] = false;
+        }
+        if (!("latency_ms" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["latency_ms"] = 0;
+        }
+        if (!("path" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["path"] = "";
+        }
+        if (!("error" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["error"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PeerPingResult instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {PeerPingResult}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PeerPingResult(/** @type {Partial<PeerPingResult>} */($$parsedSource));
+    }
+}
+
 export class Preferences {
     /**
      * Creates a new Preferences instance.

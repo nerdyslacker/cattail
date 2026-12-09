@@ -69,3 +69,10 @@ type NetworkCheckLatency struct {
 	Region  string `json:"region"`
 	Latency string `json:"latency"`
 }
+
+type PeerPingResult struct {
+	Success   bool    `json:"success"`
+	LatencyMS float64 `json:"latency_ms"`
+	Path      string  `json:"path"`
+	Error     string  `json:"error"`
+}
