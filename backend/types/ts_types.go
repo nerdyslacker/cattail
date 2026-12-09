@@ -54,6 +54,27 @@ type MullvadNode struct {
 	Active      bool   `json:"active"`
 }
 
+type TailscalePreferences struct {
+	Hostname                  string `json:"hostname"`
+	ShieldsUp                 bool   `json:"shields_up"`
+	StatefulFiltering         bool   `json:"stateful_filtering"`
+	NetfilterMode             int    `json:"netfilter_mode"`
+	PostureChecking           bool   `json:"posture_checking"`
+	RunWebClient              bool   `json:"run_web_client"`
+	ManagementURL             string `json:"management_url"`
+	SupportsStatefulFiltering bool   `json:"supports_stateful_filtering"`
+	SupportsNetfilterMode     bool   `json:"supports_netfilter_mode"`
+}
+
+type TailscalePreferencesEdit struct {
+	Hostname          *string `json:"hostname,omitempty"`
+	ShieldsUp         *bool   `json:"shields_up,omitempty"`
+	StatefulFiltering *bool   `json:"stateful_filtering,omitempty"`
+	NetfilterMode     *int    `json:"netfilter_mode,omitempty"`
+	PostureChecking   *bool   `json:"posture_checking,omitempty"`
+	RunWebClient      *bool   `json:"run_web_client,omitempty"`
+}
+
 type File struct {
 	Name      string `json:"name"`
 	Size      int64  `json:"size"`

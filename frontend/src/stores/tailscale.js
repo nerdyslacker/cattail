@@ -33,6 +33,8 @@ import {
     PingPeer,
     MullvadNodes,
     SetMullvadExitNode,
+    AdvancedPreferences,
+    SetAdvancedPreferences,
 } from 'bindings/tailscaleservice.js'
 // import humanizeDuration from 'humanize-duration'
 
@@ -51,6 +53,7 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         networkCheck: null,
         networkCheckRunning: false,
         mullvadNodes: [],
+        advancedPreferences: null,
     }),
     getters: {
         activeMullvadNode: state => state.mullvadNodes.find(node => node.active) ?? null,
@@ -149,6 +152,14 @@ const useTailScaleStore = defineStore('tailScaleStore', {
             await SetMullvadExitNode(nodeID)
             await this.load()
             this.selectPeer(this.self)
+        },
+        async loadAdvancedPreferences() {
+            this.advancedPreferences = await AdvancedPreferences()
+            return this.advancedPreferences
+        },
+        async setAdvancedPreferences(edits) {
+            await SetAdvancedPreferences(edits)
+            return await this.loadAdvancedPreferences()
         },
         async setControlURL(controlURL) {
             await SetControlURL(controlURL)

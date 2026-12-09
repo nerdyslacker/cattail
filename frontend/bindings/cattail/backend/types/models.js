@@ -1222,6 +1222,153 @@ export class SSHCredential {
     }
 }
 
+export class TailscalePreferences {
+    /**
+     * Creates a new TailscalePreferences instance.
+     * @param {Partial<TailscalePreferences>} [$$source = {}] - The source object to create the TailscalePreferences.
+     */
+    constructor($$source = {}) {
+        if (!("hostname" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["hostname"] = "";
+        }
+        if (!("shields_up" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["shields_up"] = false;
+        }
+        if (!("stateful_filtering" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["stateful_filtering"] = false;
+        }
+        if (!("netfilter_mode" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["netfilter_mode"] = 0;
+        }
+        if (!("posture_checking" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["posture_checking"] = false;
+        }
+        if (!("run_web_client" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["run_web_client"] = false;
+        }
+        if (!("management_url" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["management_url"] = "";
+        }
+        if (!("supports_stateful_filtering" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["supports_stateful_filtering"] = false;
+        }
+        if (!("supports_netfilter_mode" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["supports_netfilter_mode"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TailscalePreferences instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {TailscalePreferences}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TailscalePreferences(/** @type {Partial<TailscalePreferences>} */($$parsedSource));
+    }
+}
+
+export class TailscalePreferencesEdit {
+    /**
+     * Creates a new TailscalePreferencesEdit instance.
+     * @param {Partial<TailscalePreferencesEdit>} [$$source = {}] - The source object to create the TailscalePreferencesEdit.
+     */
+    constructor($$source = {}) {
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | null | undefined}
+             */
+            this["hostname"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | null | undefined}
+             */
+            this["shields_up"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | null | undefined}
+             */
+            this["stateful_filtering"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {number | null | undefined}
+             */
+            this["netfilter_mode"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | null | undefined}
+             */
+            this["posture_checking"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | null | undefined}
+             */
+            this["run_web_client"] = undefined;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TailscalePreferencesEdit instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {TailscalePreferencesEdit}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TailscalePreferencesEdit(/** @type {Partial<TailscalePreferencesEdit>} */($$parsedSource));
+    }
+}
+
 // Private type creation functions
 const $$createType0 = Peer.createFrom;
 const $$createType1 = $Create.Array($$createType0);

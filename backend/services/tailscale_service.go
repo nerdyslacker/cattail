@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -32,6 +34,7 @@ import (
 	"tailscale.com/types/key"
 	"tailscale.com/types/logger"
 	"tailscale.com/types/opt"
+	"tailscale.com/types/preftype"
 )
 
 type tailScaleService struct {
@@ -57,6 +60,96 @@ type exitNodeClient interface {
 
 type peerPinger interface {
 	Ping(context.Context, netip.Addr, tailcfg.PingType) (*ipnstate.PingResult, error)
+}
+
+func (tailSvc *tailScaleService) AdvancedPreferences() (types.TailscalePreferences, error) {
+	prefs, err := tailSvc.client.GetPrefs(tailSvc.ctx)
+	if err != nil {
+		return types.TailscalePreferences{}, fmt.Errorf("get preferences: %w", err)
+	}
+	status, err := tailSvc.client.Status(tailSvc.ctx)
+	if err != nil {
+		return types.TailscalePreferences{}, fmt.Errorf("get status: %w", err)
+	}
+	return advancedPreferences(prefs, status, runtime.GOOS), nil
+}
+
+func (tailSvc *tailScaleService) SetAdvancedPreferences(edit types.TailscalePreferencesEdit) error {
+	current, err := tailSvc.client.GetPrefs(tailSvc.ctx)
+	if err != nil {
+		return fmt.Errorf("get preferences: %w", err)
+	}
+	edits, err := advancedPreferenceEdits(current, edit, runtime.GOOS)
+	if err != nil {
+		return err
+	}
+	if edits.IsEmpty() {
+		return nil
+	}
+	if _, err := tailSvc.client.EditPrefs(tailSvc.ctx, edits); err != nil {
+		return fmt.Errorf("edit preferences: %w", err)
+	}
+	return nil
+}
+
+func advancedPreferences(prefs *ipn.Prefs, status *ipnstate.Status, goos string) types.TailscalePreferences {
+	if prefs == nil {
+		prefs = &ipn.Prefs{}
+	}
+	linux := goos == "linux"
+	result := types.TailscalePreferences{
+		Hostname:                  prefs.Hostname,
+		ShieldsUp:                 prefs.ShieldsUp,
+		StatefulFiltering:         !prefs.NoStatefulFiltering.EqualBool(true),
+		NetfilterMode:             int(prefs.NetfilterMode),
+		PostureChecking:           prefs.PostureChecking,
+		RunWebClient:              prefs.RunWebClient,
+		SupportsStatefulFiltering: linux,
+		SupportsNetfilterMode:     linux,
+	}
+	if status != nil && status.Self != nil && len(status.Self.TailscaleIPs) > 0 {
+		result.ManagementURL = "http://" + net.JoinHostPort(status.Self.TailscaleIPs[0].String(), "5252")
+	}
+	return result
+}
+
+func advancedPreferenceEdits(current *ipn.Prefs, edit types.TailscalePreferencesEdit, goos string) (*ipn.MaskedPrefs, error) {
+	if current == nil {
+		current = &ipn.Prefs{}
+	}
+	if goos != "linux" && (edit.StatefulFiltering != nil || edit.NetfilterMode != nil) {
+		return nil, fmt.Errorf("firewall preferences are unsupported on %s", goos)
+	}
+	if edit.NetfilterMode != nil && (*edit.NetfilterMode < int(preftype.NetfilterOff) || *edit.NetfilterMode > int(preftype.NetfilterOn)) {
+		return nil, fmt.Errorf("invalid netfilter mode %d", *edit.NetfilterMode)
+	}
+
+	edits := &ipn.MaskedPrefs{}
+	if edit.Hostname != nil && *edit.Hostname != current.Hostname {
+		edits.Hostname = *edit.Hostname
+		edits.HostnameSet = true
+	}
+	if edit.ShieldsUp != nil && *edit.ShieldsUp != current.ShieldsUp {
+		edits.ShieldsUp = *edit.ShieldsUp
+		edits.ShieldsUpSet = true
+	}
+	if edit.StatefulFiltering != nil && *edit.StatefulFiltering != !current.NoStatefulFiltering.EqualBool(true) {
+		edits.NoStatefulFiltering = opt.NewBool(!*edit.StatefulFiltering)
+		edits.NoStatefulFilteringSet = true
+	}
+	if edit.NetfilterMode != nil && *edit.NetfilterMode != int(current.NetfilterMode) {
+		edits.NetfilterMode = preftype.NetfilterMode(*edit.NetfilterMode)
+		edits.NetfilterModeSet = true
+	}
+	if edit.PostureChecking != nil && *edit.PostureChecking != current.PostureChecking {
+		edits.PostureChecking = *edit.PostureChecking
+		edits.PostureCheckingSet = true
+	}
+	if edit.RunWebClient != nil && *edit.RunWebClient != current.RunWebClient {
+		edits.RunWebClient = *edit.RunWebClient
+		edits.RunWebClientSet = true
+	}
+	return edits, nil
 }
 
 func TailScaleService() *tailScaleService {

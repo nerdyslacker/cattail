@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Window } from '@wailsio/runtime'
+import { Browser, Window } from '@wailsio/runtime'
 import { useMessage } from 'naive-ui'
 import usePreferencesStore from '@/stores/preferences.js'
 import useTailScaleStore from '@/stores/tailscale.js'
 import { isMacOS } from '@/utils/platform.js'
 import { themePresets } from '@/utils/theme.js'
+import { changedTailscalePreferences } from '@/utils/tailscalePreferences.js'
 
 const props = defineProps({
   show: Boolean,
@@ -30,6 +31,9 @@ const nativeTitlebar = ref(false)
 const refreshInterval = ref(30)
 const startMinimized = ref(false)
 const trayVisible = ref(true)
+const advancedLoading = ref(false)
+const advancedCurrent = ref(null)
+const advancedDraft = ref(null)
 
 const visible = computed({
   get: () => props.show,
@@ -41,6 +45,21 @@ const fontOptions = [
   ...['Arial', 'Cantarell', 'Inter', 'Noto Sans', 'Roboto', 'Ubuntu', 'serif', 'monospace']
     .map(value => ({ label: value, value })),
 ]
+
+const loadAdvancedPreferences = async () => {
+  advancedLoading.value = true
+  try {
+    const values = await tailScaleStore.loadAdvancedPreferences()
+    advancedCurrent.value = { ...values }
+    advancedDraft.value = { ...values }
+  } catch (error) {
+    advancedCurrent.value = null
+    advancedDraft.value = null
+    message.error('Could not load Tailscale preferences: ' + error)
+  } finally {
+    advancedLoading.value = false
+  }
+}
 
 watch(() => props.show, show => {
   if (!show) return
@@ -56,6 +75,7 @@ watch(() => props.show, show => {
   refreshInterval.value = prefStore.behavior.refreshInterval || 30
   startMinimized.value = prefStore.behavior.trayAvailable && prefStore.behavior.startMinimized === true
   trayVisible.value = prefStore.behavior.trayAvailable && prefStore.behavior.trayVisible === true
+  loadAdvancedPreferences()
 })
 
 const setStartMinimized = value => {
@@ -87,6 +107,15 @@ const save = async () => {
       await tailScaleStore.setControlURL(controlURL.value.trim())
       controlURLDirty.value = false
     }
+    if (advancedCurrent.value && advancedDraft.value) {
+      advancedDraft.value.hostname = advancedDraft.value.hostname.trim()
+      const edits = changedTailscalePreferences(advancedCurrent.value, advancedDraft.value)
+      if (Object.keys(edits).length) {
+        const values = await tailScaleStore.setAdvancedPreferences(edits)
+        advancedCurrent.value = { ...values }
+        advancedDraft.value = { ...values }
+      }
+    }
     await tailScaleStore.setTrayVisible(prefStore.behavior.trayVisible)
     if (isMacOS()) {
       message.info('Restart Cattail to apply the title bar setting')
@@ -96,6 +125,7 @@ const save = async () => {
     visible.value = false
     message.success('Settings saved')
   } catch (error) {
+    await loadAdvancedPreferences()
     message.error('Could not apply settings: ' + error)
   } finally {
     saving.value = false
@@ -232,6 +262,58 @@ const browseTaildropDirectory = async () => {
           <n-switch v-model:value="nativeTitlebar" aria-label="Use native title bar" />
         </div>
       </n-tab-pane>
+      <n-tab-pane name="tailscale" tab="Tailscale">
+        <n-spin :show="advancedLoading">
+          <n-alert v-if="!advancedDraft && !advancedLoading" type="warning" :bordered="false">
+            Tailscale preferences are unavailable.
+          </n-alert>
+          <template v-if="advancedDraft">
+            <div class="settings-label">Identity and security</div>
+            <div class="settings-help section-help">Changes are applied directly to the local Tailscale daemon.</div>
+            <n-form label-placement="left" label-width="150" size="small">
+              <n-form-item label="Hostname">
+                <n-input v-model:value="advancedDraft.hostname" aria-label="Tailscale hostname" />
+              </n-form-item>
+              <n-form-item label="Shields up">
+                <n-switch v-model:value="advancedDraft.shields_up" aria-label="Block incoming Tailscale connections" />
+              </n-form-item>
+            </n-form>
+
+            <template v-if="advancedDraft.supports_stateful_filtering || advancedDraft.supports_netfilter_mode">
+              <n-divider />
+              <div class="settings-label">Routing and firewall</div>
+              <n-form label-placement="left" label-width="150" size="small">
+                <n-form-item v-if="advancedDraft.supports_stateful_filtering" label="Stateful filtering">
+                  <n-switch v-model:value="advancedDraft.stateful_filtering" aria-label="Use stateful subnet routing filtering" />
+                </n-form-item>
+                <n-form-item v-if="advancedDraft.supports_netfilter_mode" label="Netfilter mode">
+                  <n-select v-model:value="advancedDraft.netfilter_mode" :options="[
+                    { label: 'Off', value: 0 },
+                    { label: 'No divert', value: 1 },
+                    { label: 'On', value: 2 },
+                  ]" />
+                </n-form-item>
+              </n-form>
+            </template>
+
+            <n-divider />
+            <div class="settings-label">Management</div>
+            <n-form label-placement="left" label-width="150" size="small">
+              <n-form-item label="Report device posture">
+                <n-switch v-model:value="advancedDraft.posture_checking" aria-label="Report device posture" />
+              </n-form-item>
+              <n-form-item label="Web interface">
+                <n-switch v-model:value="advancedDraft.run_web_client" aria-label="Enable Tailscale management web interface" />
+              </n-form-item>
+              <n-form-item v-if="advancedCurrent?.run_web_client && advancedCurrent.management_url" label="Management page">
+                <n-button text type="primary" @click="Browser.OpenURL(advancedCurrent.management_url)">
+                  Open web interface
+                </n-button>
+              </n-form-item>
+            </n-form>
+          </template>
+        </n-spin>
+      </n-tab-pane>
     </n-tabs>
     <template #footer>
       <n-flex justify="end">
@@ -267,6 +349,10 @@ const browseTaildropDirectory = async () => {
 
 .control-url-help {
   margin-bottom: 8px;
+}
+
+.section-help {
+  margin-bottom: 12px;
 }
 
 .font-preview {

@@ -45,6 +45,15 @@ export function Accounts() {
 }
 
 /**
+ * @returns {$CancellablePromise<types$0.TailscalePreferences>}
+ */
+export function AdvancedPreferences() {
+    return $Call.ByID(1081916482).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType1($result);
+    }));
+}
+
+/**
  * @param {string} dnsName
  * @returns {$CancellablePromise<void>}
  */
@@ -124,7 +133,7 @@ export function CurrentAccount() {
  */
 export function Files() {
     return $Call.ByID(2681736069).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType3($result);
     }));
 }
 
@@ -140,7 +149,7 @@ export function GetStatus() {
  */
 export function MullvadNodes() {
     return $Call.ByID(627404636).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType5($result);
     }));
 }
 
@@ -149,7 +158,7 @@ export function MullvadNodes() {
  */
 export function Namespaces() {
     return $Call.ByID(1601894222).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType7($result);
     }));
 }
 
@@ -158,7 +167,7 @@ export function Namespaces() {
  */
 export function NetworkCheck() {
     return $Call.ByID(1092384200).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType8($result);
     }));
 }
 
@@ -168,7 +177,7 @@ export function NetworkCheck() {
  */
 export function PingPeer(address) {
     return $Call.ByID(1935203146, address).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType8($result);
+        return $$createType9($result);
     }));
 }
 
@@ -218,8 +227,16 @@ export function SelectDirectory() {
  */
 export function Self() {
     return $Call.ByID(3047749604).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType9($result);
+        return $$createType10($result);
     }));
+}
+
+/**
+ * @param {types$0.TailscalePreferencesEdit} edit
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetAdvancedPreferences(edit) {
+    return $Call.ByID(3356298930, edit);
 }
 
 /**
@@ -311,12 +328,13 @@ export function WriteSSHInput(sessionID, data) {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = types$0.File.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = types$0.MullvadNode.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = types$0.Namespace.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = types$0.NetworkCheck.createFrom;
-const $$createType8 = types$0.PeerPingResult.createFrom;
-const $$createType9 = types$0.Peer.createFrom;
+const $$createType1 = types$0.TailscalePreferences.createFrom;
+const $$createType2 = types$0.File.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = types$0.MullvadNode.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = types$0.Namespace.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = types$0.NetworkCheck.createFrom;
+const $$createType9 = types$0.PeerPingResult.createFrom;
+const $$createType10 = types$0.Peer.createFrom;

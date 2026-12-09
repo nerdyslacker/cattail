@@ -18,5 +18,7 @@ export {
     PreferencesDecoder,
     PreferencesEditor,
     PreferencesGeneral,
-    SSHCredential
+    SSHCredential,
+    TailscalePreferences,
+    TailscalePreferencesEdit
 } from "./models.js";
