@@ -90,6 +90,76 @@ export class JSResp {
     }
 }
 
+export class MullvadNode {
+    /**
+     * Creates a new MullvadNode instance.
+     * @param {Partial<MullvadNode>} [$$source = {}] - The source object to create the MullvadNode.
+     */
+    constructor($$source = {}) {
+        if (!("id" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["name"] = "";
+        }
+        if (!("country" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["country"] = "";
+        }
+        if (!("country_code" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["country_code"] = "";
+        }
+        if (!("city" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["city"] = "";
+        }
+        if (!("city_code" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["city_code"] = "";
+        }
+        if (!("active" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["active"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MullvadNode instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {MullvadNode}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MullvadNode(/** @type {Partial<MullvadNode>} */($$parsedSource));
+    }
+}
+
 export class Namespace {
     /**
      * Creates a new Namespace instance.

@@ -136,11 +136,20 @@ export function GetStatus() {
 }
 
 /**
+ * @returns {$CancellablePromise<types$0.MullvadNode[]>}
+ */
+export function MullvadNodes() {
+    return $Call.ByID(627404636).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType4($result);
+    }));
+}
+
+/**
  * @returns {$CancellablePromise<types$0.Namespace[]>}
  */
 export function Namespaces() {
     return $Call.ByID(1601894222).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType6($result);
     }));
 }
 
@@ -149,7 +158,7 @@ export function Namespaces() {
  */
 export function NetworkCheck() {
     return $Call.ByID(1092384200).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType7($result);
     }));
 }
 
@@ -159,7 +168,7 @@ export function NetworkCheck() {
  */
 export function PingPeer(address) {
     return $Call.ByID(1935203146, address).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType8($result);
     }));
 }
 
@@ -209,7 +218,7 @@ export function SelectDirectory() {
  */
 export function Self() {
     return $Call.ByID(3047749604).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType9($result);
     }));
 }
 
@@ -227,6 +236,14 @@ export function SetControlURL(controlURL) {
  */
 export function SetExitNode(dnsName) {
     return $Call.ByID(3847189430, dnsName);
+}
+
+/**
+ * @param {string} nodeID
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetMullvadExitNode(nodeID) {
+    return $Call.ByID(2117337015, nodeID);
 }
 
 /**
@@ -296,8 +313,10 @@ export function WriteSSHInput(sessionID, data) {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = types$0.File.createFrom;
 const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = types$0.Namespace.createFrom;
+const $$createType3 = types$0.MullvadNode.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = types$0.NetworkCheck.createFrom;
-const $$createType6 = types$0.PeerPingResult.createFrom;
-const $$createType7 = types$0.Peer.createFrom;
+const $$createType5 = types$0.Namespace.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = types$0.NetworkCheck.createFrom;
+const $$createType8 = types$0.PeerPingResult.createFrom;
+const $$createType9 = types$0.Peer.createFrom;

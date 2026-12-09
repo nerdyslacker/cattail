@@ -44,7 +44,7 @@
 - [x] Single-instance application behavior
 - [x] Configurable refresh interval and minimized startup
 - [x] Configurable tray visibility
-- [ ] Mullvad exit-node browsing by country and city
+- [x] Mullvad exit-node browsing by country and city
 - [x] Include/exclude peer tag filters
 - [x] Peer ping with latency and direct/DERP path history
 - [ ] Advanced Tailscale security, firewall, and management settings

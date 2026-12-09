@@ -5,6 +5,7 @@
 export {
     File,
     JSResp,
+    MullvadNode,
     Namespace,
     NetworkCheck,
     NetworkCheckLatency,

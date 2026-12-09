@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -258,6 +259,106 @@ func (tailSvc *tailScaleService) SetExitNode(dnsName string) error {
 		Notify("Removed exit node %s", peer.DNSName)
 	} else {
 		Notify("Using %s as exit node", peer.DNSName)
+	}
+	return nil
+}
+
+func (tailSvc *tailScaleService) MullvadNodes() ([]types.MullvadNode, error) {
+	status, err := tailSvc.client.Status(tailSvc.ctx)
+	if err != nil {
+		return nil, fmt.Errorf("get status: %w", err)
+	}
+	return mullvadNodes(status), nil
+}
+
+func (tailSvc *tailScaleService) SetMullvadExitNode(nodeID string) error {
+	status, err := tailSvc.client.Status(tailSvc.ctx)
+	if err != nil {
+		return fmt.Errorf("get status: %w", err)
+	}
+	if err := setMullvadExitNode(tailSvc.ctx, &tailSvc.client, status, nodeID); err != nil {
+		return err
+	}
+	if nodeID == "" {
+		Notify("Removed exit node")
+	} else {
+		Notify("Using Mullvad exit node %s", nodeID)
+	}
+	tailSvc.refreshTray()
+	return nil
+}
+
+func mullvadNodes(status *ipnstate.Status) []types.MullvadNode {
+	if status == nil || status.Self == nil || !status.Self.CapMap.Contains("mullvad") {
+		return []types.MullvadNode{}
+	}
+
+	nodes := make([]types.MullvadNode, 0)
+	for _, peer := range status.Peer {
+		if !isMullvadPeer(peer) {
+			continue
+		}
+		location := peer.Location
+		if !isCompleteMullvadLocation(location) {
+			continue
+		}
+		name := peer.HostName
+		if name == "" {
+			name, _ = splitPeerNamespace(peer.DNSName)
+		}
+		nodes = append(nodes, types.MullvadNode{
+			ID:          string(peer.ID),
+			Name:        name,
+			Country:     location.Country,
+			CountryCode: location.CountryCode,
+			City:        location.City,
+			CityCode:    location.CityCode,
+			Active:      status.ExitNodeStatus != nil && status.ExitNodeStatus.ID == peer.ID,
+		})
+	}
+	sort.Slice(nodes, func(i, j int) bool {
+		left, right := nodes[i], nodes[j]
+		return strings.Join([]string{left.Country, left.City, left.Name, left.ID}, "\x00") <
+			strings.Join([]string{right.Country, right.City, right.Name, right.ID}, "\x00")
+	})
+	return nodes
+}
+
+func isMullvadPeer(peer *ipnstate.PeerStatus) bool {
+	if peer == nil || peer.Tags == nil {
+		return false
+	}
+	return slices.Contains(peer.Tags.AsSlice(), "tag:mullvad-exit-node")
+}
+
+func isCompleteMullvadLocation(location *tailcfg.Location) bool {
+	return location != nil && location.Country != "" && location.CountryCode != "" && location.City != "" && location.CityCode != ""
+}
+
+func setMullvadExitNode(ctx context.Context, client exitNodeClient, status *ipnstate.Status, nodeID string) error {
+	if nodeID == "" {
+		return client.SetUseExitNode(ctx, false)
+	}
+	if status == nil || status.Self == nil || !status.Self.CapMap.Contains("mullvad") {
+		return fmt.Errorf("Mullvad exit nodes are unavailable")
+	}
+	stableID := tailcfg.StableNodeID(nodeID)
+	found := false
+	for _, peer := range status.Peer {
+		if peer.ID == stableID && isMullvadPeer(peer) && isCompleteMullvadLocation(peer.Location) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("Mullvad exit node %q not found", nodeID)
+	}
+	_, err := client.EditPrefs(ctx, &ipn.MaskedPrefs{
+		Prefs:         ipn.Prefs{ExitNodeID: stableID},
+		ExitNodeIDSet: true,
+	})
+	if err != nil {
+		return fmt.Errorf("set Mullvad exit node: %w", err)
 	}
 	return nil
 }

@@ -44,6 +44,16 @@ type PeerLocation struct {
 	CityCode    string `json:"city_code"`
 }
 
+type MullvadNode struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Country     string `json:"country"`
+	CountryCode string `json:"country_code"`
+	City        string `json:"city"`
+	CityCode    string `json:"city_code"`
+	Active      bool   `json:"active"`
+}
+
 type File struct {
 	Name      string `json:"name"`
 	Size      int64  `json:"size"`

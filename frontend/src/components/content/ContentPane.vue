@@ -330,6 +330,13 @@ const handleTabClose = (tabName) => {
                     <n-ellipsis class="detail-text">{{ selected_peer.public_key }}</n-ellipsis>
                   </div>
                 </n-list-item>
+                <n-list-item v-if="isSelectedSelf && tailScaleStore.activeMullvadNode" class="detail-wide">
+                  <template #prefix><n-tag>Exit node</n-tag></template>
+                  <div class="detail-value">
+                    {{ tailScaleStore.activeMullvadNode.city }}, {{ tailScaleStore.activeMullvadNode.country }} ·
+                    {{ tailScaleStore.activeMullvadNode.name }}
+                  </div>
+                </n-list-item>
                 <n-list-item class="detail-left">
                   <template #prefix><n-tag>Hostname</n-tag></template>
                   <template #suffix>

@@ -31,6 +31,8 @@ import {
     UpdateStatus,
     SetTrayVisible,
     PingPeer,
+    MullvadNodes,
+    SetMullvadExitNode,
 } from 'bindings/tailscaleservice.js'
 // import humanizeDuration from 'humanize-duration'
 
@@ -48,7 +50,11 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         sshSessions: [],
         networkCheck: null,
         networkCheckRunning: false,
+        mullvadNodes: [],
     }),
+    getters: {
+        activeMullvadNode: state => state.mullvadNodes.find(node => node.active) ?? null,
+    },
     actions: {
         selectPeer(peer) {
             this.selectedPeer = peer
@@ -64,6 +70,7 @@ const useTailScaleStore = defineStore('tailScaleStore', {
             this.files = await Files()
             this.namespaces = await Namespaces()
             this.self = await Self()
+            this.mullvadNodes = await MullvadNodes()
             if (this.selectedPeer === null) {
                 this.selectedPeer = this.self
             } else {
@@ -137,6 +144,11 @@ const useTailScaleStore = defineStore('tailScaleStore', {
         },
         pingPeer(address) {
             return PingPeer(address)
+        },
+        async setMullvadExitNode(nodeID) {
+            await SetMullvadExitNode(nodeID)
+            await this.load()
+            this.selectPeer(this.self)
         },
         async setControlURL(controlURL) {
             await SetControlURL(controlURL)

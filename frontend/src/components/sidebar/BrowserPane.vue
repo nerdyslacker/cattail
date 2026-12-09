@@ -1,22 +1,25 @@
 <script setup>
-import { useThemeVars } from 'naive-ui'
+import { useMessage, useThemeVars } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import useTailScaleStore from '../../stores/tailscale.js'
 import OsIcon from '@/components/common/OsIcon.vue'
 import { filterPeers } from '@/utils/peerFilters.js'
 import { Filter } from '@vicons/fa'
+import { groupMullvadNodes } from '@/utils/mullvadNodes.js'
 
 const props = defineProps({
 
 })
 
 const themeVars = useThemeVars()
+const message = useMessage()
 const tailScaleStore = useTailScaleStore()
 const search = ref('')
 const searchInput = ref(null)
 const showOffline = ref(true)
 const includedTags = ref([])
 const excludedTags = ref([])
+const changingMullvadNode = ref(null)
 
 const tagOptions = computed(() => [...new Set(
     (tailScaleStore.namespaces ?? []).flatMap(namespace =>
@@ -42,6 +45,23 @@ const clearTagFilters = () => {
 }
 
 const selectPeer = peer => tailScaleStore.selectPeer(peer)
+
+const mullvadGroups = computed(() => groupMullvadNodes(tailScaleStore.mullvadNodes, search.value))
+const expandedMullvadCountries = computed(() => search.value
+    ? mullvadGroups.value.map(group => group.countryCode)
+    : mullvadGroups.value.filter(group => group.cities.some(city => city.nodes.some(node => node.active)))
+        .map(group => group.countryCode))
+
+const setMullvadNode = async (node, enabled) => {
+    changingMullvadNode.value = node.id
+    try {
+        await tailScaleStore.setMullvadExitNode(enabled ? node.id : '')
+    } catch (error) {
+        message.error('Could not change Mullvad exit node: ' + error)
+    } finally {
+        changingMullvadNode.value = null
+    }
+}
 
 const focusSearch = event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
@@ -88,9 +108,9 @@ const namespaces = computed(() => {
                     ref="searchInput"
                     v-model:value="search"
                     class="peer-search"
-                    aria-label="Search peers"
+                    aria-label="Search peers and locations"
                     clearable
-                    placeholder="Search peers"
+                    placeholder="Search peers and locations"
                 />
                 <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
                     <template #trigger>
@@ -155,7 +175,40 @@ const namespaces = computed(() => {
             </n-list>
 
             <n-scrollbar class="nav-pane-scroll flex-item-expand">
-                <n-empty v-if="namespaces.length === 0" description="No matching peers" />
+                <n-empty v-if="namespaces.length === 0 && mullvadGroups.length === 0" description="No matching peers or locations" />
+                <div v-if="mullvadGroups.length" class="mullvad-section">
+                    <n-divider title-placement="left">Mullvad Exit Nodes</n-divider>
+                    <n-collapse :key="search" :default-expanded-names="expandedMullvadCountries">
+                        <n-collapse-item
+                            v-for="country in mullvadGroups"
+                            :key="country.countryCode"
+                            :title="country.country"
+                            :name="country.countryCode"
+                        >
+                            <template #header-extra>
+                                <n-tag size="small" :bordered="false">{{ country.countryCode }}</n-tag>
+                            </template>
+                            <div v-for="city in country.cities" :key="city.cityCode" class="mullvad-city">
+                                <div class="mullvad-city-name">{{ city.city }}</div>
+                                <n-list hoverable>
+                                    <n-list-item v-for="node in city.nodes" :key="node.id">
+                                        <template #suffix>
+                                            <n-switch
+                                                size="small"
+                                                :value="node.active"
+                                                :loading="changingMullvadNode === node.id"
+                                                :disabled="changingMullvadNode !== null"
+                                                :aria-label="`${node.active ? 'Disable' : 'Use'} ${node.name} as exit node`"
+                                                @update:value="enabled => setMullvadNode(node, enabled)"
+                                            />
+                                        </template>
+                                        <n-ellipsis>{{ node.name }}</n-ellipsis>
+                                    </n-list-item>
+                                </n-list>
+                            </div>
+                        </n-collapse-item>
+                    </n-collapse>
+                </div>
                 <div v-for="namespace in namespaces" :key="namespace.name">
                     <n-divider title-placement="left">
                         {{ namespace.name }}
@@ -291,6 +344,27 @@ const namespaces = computed(() => {
 
 .peer-tags {
     margin-top: 4px;
+}
+
+.mullvad-section {
+    padding: 0 12px;
+}
+
+.mullvad-section :deep(.n-divider) {
+    margin-left: -12px;
+    margin-right: -12px;
+    width: calc(100% + 24px);
+}
+
+.mullvad-city + .mullvad-city {
+    margin-top: 8px;
+}
+
+.mullvad-city-name {
+    padding: 4px 12px;
+    color: v-bind('themeVars.textColor3');
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .nav-pane-top {
