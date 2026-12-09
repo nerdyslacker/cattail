@@ -4,7 +4,7 @@ import { useThemeVars, NButton, useMessage } from 'naive-ui'
 const themeVars = useThemeVars()
 const message = useMessage()
 import useTailScaleStore from '../../stores/tailscale.js'
-import { Cog, CopyRegular, Plus, TrashAlt, Terminal, Times } from '@vicons/fa'
+import { Cog, CopyRegular, FileUpload, Plus, TrashAlt, Terminal, Times } from '@vicons/fa'
 const tailScaleStore = useTailScaleStore()
 import SSHCredentialsDialog from './SSHCredentialsDialog.vue'
 import SSHTerminal from './SSHTerminal.vue'
@@ -287,6 +287,18 @@ const handleTabClose = (tabName) => {
         <n-scrollbar>
           <n-space v-if="selected_peer != null" vertical :wrap-item="false" style="padding: 0 10px 25px 10px;">
             <n-card ref="detailsCard" title="Information" size="small">
+              <template v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name" #header-extra>
+                <n-flex :size="6" :wrap="false">
+                  <n-button size="small" @click="tailScaleStore.sendFile(selected_peer.dns_name)">
+                    <template #icon><n-icon :component="FileUpload" /></template>
+                    Send files
+                  </n-button>
+                  <n-button size="small" :disabled="!selected_peer.online" @click="openSSHDialog">
+                    <template #icon><n-icon :component="Terminal" /></template>
+                    SSH
+                  </n-button>
+                </n-flex>
+              </template>
               <n-list :class="['peer-details', { 'peer-details--single': detailsColumns === 1 }]" hoverable>
                 <n-list-item class="detail-wide">
                   <template #prefix><n-tag>Addresses</n-tag></template>
@@ -376,7 +388,7 @@ const handleTabClose = (tabName) => {
                   <template #prefix><n-tag>Received</n-tag></template>
                   <div class="detail-value">{{ formatBytes(selected_peer.rx_bytes) }}</div>
                 </n-list-item>
-                <n-list-item class="detail-right">
+                <n-list-item class="detail-right detail-sent">
                   <template #prefix><n-tag>Sent</n-tag></template>
                   <div class="detail-value">{{ formatBytes(selected_peer.tx_bytes) }}</div>
                 </n-list-item>
@@ -401,18 +413,6 @@ const handleTabClose = (tabName) => {
                   </n-flex>
                 </n-list-item>
               </n-list>
-              <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
-                <n-divider></n-divider>
-                <n-flex justify="center">
-                  <n-button size="large" @click="tailScaleStore.sendFile(selected_peer.dns_name)">
-                    Send files
-                  </n-button>
-                  <n-button size="large" :disabled="!selected_peer.online" @click="openSSHDialog">
-                    <template #icon><n-icon :component="Terminal" /></template>
-                    SSH
-                  </n-button>
-                </n-flex>
-              </n-space>
             </n-card>
             <n-card title="Options" size="small">
               <n-list hoverable>
@@ -691,6 +691,10 @@ const handleTabClose = (tabName) => {
 
   :deep(.detail-wide) {
     grid-column: 1 / -1;
+  }
+
+  :deep(.detail-sent .n-list-item__divider) {
+    background-color: var(--n-merged-border-color);
   }
 
   :deep(.n-list-item__main) {
