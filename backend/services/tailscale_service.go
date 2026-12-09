@@ -898,6 +898,25 @@ func (tailSvc *tailScaleService) handleTailscaleLogin() error {
 
 func convertPeer(status *ipnstate.PeerStatus, prefs *ipn.Prefs) types.Peer {
 	peerName, _ := splitPeerNamespace(status.DNSName)
+	publicKey := ""
+	if !status.PublicKey.IsZero() {
+		publicKey = status.PublicKey.String()
+	}
+	var tags []string
+	if status.Tags != nil {
+		tags = tl.Map(status.Tags.AsSlice(), func(tag string) string {
+			return strings.TrimPrefix(tag, "tag:")
+		})
+	}
+	var location *types.PeerLocation
+	if status.Location != nil && (status.Location.Country != "" || status.Location.CountryCode != "" || status.Location.City != "" || status.Location.CityCode != "") {
+		location = &types.PeerLocation{
+			Country:     status.Location.Country,
+			CountryCode: status.Location.CountryCode,
+			City:        status.Location.City,
+			CityCode:    status.Location.CityCode,
+		}
+	}
 	var lastHandshake *time.Time
 	var rxBytes, txBytes *int64
 	if !status.LastHandshake.IsZero() {
@@ -911,8 +930,11 @@ func convertPeer(status *ipnstate.PeerStatus, prefs *ipn.Prefs) types.Peer {
 	}
 	return types.Peer{
 		ID:             string(status.ID),
+		PublicKey:      publicKey,
 		DNSName:        status.DNSName,
 		Name:           peerName,
+		Tags:           tags,
+		Location:       location,
 		ExitNode:       status.ExitNode,
 		ExitNodeOption: status.ExitNodeOption,
 		Online:         status.Online,

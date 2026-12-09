@@ -26,6 +26,7 @@
 - [x] Account switching
 - [x] Peer search and online/offline filtering
 - [x] Peer details with timestamps, Tailscale ID, addresses, and traffic totals
+- [x] Peer tags, public keys, locations, and primary routes
 - [x] Copying hostnames, DNS names, Tailscale IDs, and IP addresses
 - [x] Tailscale and direct SSH sessions with saved per-peer connection settings
 - [x] Taildrop sending for multiple files and directories
@@ -42,7 +43,7 @@
 - [x] Light, dark, and preset themes with font and title-bar settings
 - [x] Single-instance application behavior
 - [ ] Mullvad exit-node browsing by country and city
-- [ ] Peer tags, public keys, locations, and primary routes
+- [ ] Include/exclude peer tag filters
 - [ ] Peer ping with latency and direct/DERP path history
 - [ ] Advanced Tailscale security, firewall, and management settings
 - [ ] Configurable refresh, startup, and tray behavior

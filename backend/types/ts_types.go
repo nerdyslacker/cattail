@@ -10,28 +10,38 @@ type Namespace struct {
 }
 
 type Peer struct {
-	ID               string     `json:"id"`
-	DNSName          string     `json:"dns_name"`
-	Name             string     `json:"name"`
-	ExitNode         bool       `json:"exit_node"`
-	ExitNodeOption   bool       `json:"exit_node_option"`
-	AllowLANAccess   bool       `json:"allow_lan_access"`
-	AcceptRoutes     bool       `json:"accept_routes"`
-	AcceptDNS        bool       `json:"accept_dns"`
-	RunSSH           bool       `json:"run_ssh"`
-	Online           bool       `json:"online"`
-	OS               string     `json:"os"`
-	Addrs            []string   `json:"addrs"`
-	Routes           []string   `json:"routes"`            // primary routes
-	AdvertisedRoutes []string   `json:"advertised_routes"` // advertised routes
-	AllowedIPs       []string   `json:"allowed_ips"`
-	IPs              []string   `json:"ips"`
-	Created          time.Time  `json:"created_at"`
-	LastSeen         time.Time  `json:"last_seen"`
-	LastWrite        time.Time  `json:"last_write"`
-	LastHandshake    *time.Time `json:"last_handshake,omitempty"`
-	RxBytes          *int64     `json:"rx_bytes,omitempty"`
-	TxBytes          *int64     `json:"tx_bytes,omitempty"`
+	ID               string        `json:"id"`
+	PublicKey        string        `json:"public_key,omitempty"`
+	DNSName          string        `json:"dns_name"`
+	Name             string        `json:"name"`
+	Tags             []string      `json:"tags,omitempty"`
+	Location         *PeerLocation `json:"location,omitempty"`
+	ExitNode         bool          `json:"exit_node"`
+	ExitNodeOption   bool          `json:"exit_node_option"`
+	AllowLANAccess   bool          `json:"allow_lan_access"`
+	AcceptRoutes     bool          `json:"accept_routes"`
+	AcceptDNS        bool          `json:"accept_dns"`
+	RunSSH           bool          `json:"run_ssh"`
+	Online           bool          `json:"online"`
+	OS               string        `json:"os"`
+	Addrs            []string      `json:"addrs"`
+	Routes           []string      `json:"routes"`            // primary routes
+	AdvertisedRoutes []string      `json:"advertised_routes"` // advertised routes
+	AllowedIPs       []string      `json:"allowed_ips"`
+	IPs              []string      `json:"ips"`
+	Created          time.Time     `json:"created_at"`
+	LastSeen         time.Time     `json:"last_seen"`
+	LastWrite        time.Time     `json:"last_write"`
+	LastHandshake    *time.Time    `json:"last_handshake,omitempty"`
+	RxBytes          *int64        `json:"rx_bytes,omitempty"`
+	TxBytes          *int64        `json:"tx_bytes,omitempty"`
+}
+
+type PeerLocation struct {
+	Country     string `json:"country"`
+	CountryCode string `json:"country_code"`
+	City        string `json:"city"`
+	CityCode    string `json:"city_code"`
 }
 
 type File struct {

@@ -286,6 +286,13 @@ export class Peer {
              */
             this["id"] = "";
         }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["public_key"] = undefined;
+        }
         if (!("dns_name" in $$source)) {
             /**
              * @member
@@ -299,6 +306,20 @@ export class Peer {
              * @type {string}
              */
             this["name"] = "";
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string[] | undefined}
+             */
+            this["tags"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {PeerLocation | null | undefined}
+             */
+            this["location"] = undefined;
         }
         if (!("exit_node" in $$source)) {
             /**
@@ -445,28 +466,85 @@ export class Peer {
      * @returns {Peer}
      */
     static createFrom($$source = {}) {
-        const $$createField11_0 = $$createType4;
-        const $$createField12_0 = $$createType4;
-        const $$createField13_0 = $$createType4;
+        const $$createField4_0 = $$createType4;
+        const $$createField5_0 = $$createType6;
         const $$createField14_0 = $$createType4;
         const $$createField15_0 = $$createType4;
+        const $$createField16_0 = $$createType4;
+        const $$createField17_0 = $$createType4;
+        const $$createField18_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tags" in $$parsedSource) {
+            $$parsedSource["tags"] = $$createField4_0($$parsedSource["tags"]);
+        }
+        if ("location" in $$parsedSource) {
+            $$parsedSource["location"] = $$createField5_0($$parsedSource["location"]);
+        }
         if ("addrs" in $$parsedSource) {
-            $$parsedSource["addrs"] = $$createField11_0($$parsedSource["addrs"]);
+            $$parsedSource["addrs"] = $$createField14_0($$parsedSource["addrs"]);
         }
         if ("routes" in $$parsedSource) {
-            $$parsedSource["routes"] = $$createField12_0($$parsedSource["routes"]);
+            $$parsedSource["routes"] = $$createField15_0($$parsedSource["routes"]);
         }
         if ("advertised_routes" in $$parsedSource) {
-            $$parsedSource["advertised_routes"] = $$createField13_0($$parsedSource["advertised_routes"]);
+            $$parsedSource["advertised_routes"] = $$createField16_0($$parsedSource["advertised_routes"]);
         }
         if ("allowed_ips" in $$parsedSource) {
-            $$parsedSource["allowed_ips"] = $$createField14_0($$parsedSource["allowed_ips"]);
+            $$parsedSource["allowed_ips"] = $$createField17_0($$parsedSource["allowed_ips"]);
         }
         if ("ips" in $$parsedSource) {
-            $$parsedSource["ips"] = $$createField15_0($$parsedSource["ips"]);
+            $$parsedSource["ips"] = $$createField18_0($$parsedSource["ips"]);
         }
         return new Peer(/** @type {Partial<Peer>} */($$parsedSource));
+    }
+}
+
+export class PeerLocation {
+    /**
+     * Creates a new PeerLocation instance.
+     * @param {Partial<PeerLocation>} [$$source = {}] - The source object to create the PeerLocation.
+     */
+    constructor($$source = {}) {
+        if (!("country" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["country"] = "";
+        }
+        if (!("country_code" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["country_code"] = "";
+        }
+        if (!("city" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["city"] = "";
+        }
+        if (!("city_code" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["city_code"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PeerLocation instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {PeerLocation}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PeerLocation(/** @type {Partial<PeerLocation>} */($$parsedSource));
     }
 }
 
@@ -528,12 +606,12 @@ export class Preferences {
      * @returns {Preferences}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType5;
-        const $$createField1_0 = $$createType6;
-        const $$createField2_0 = $$createType7;
-        const $$createField3_0 = $$createType8;
-        const $$createField4_0 = $$createType10;
-        const $$createField5_0 = $$createType12;
+        const $$createField0_0 = $$createType7;
+        const $$createField1_0 = $$createType8;
+        const $$createField2_0 = $$createType9;
+        const $$createField3_0 = $$createType10;
+        const $$createField4_0 = $$createType12;
+        const $$createField5_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("behavior" in $$parsedSource) {
             $$parsedSource["behavior"] = $$createField0_0($$parsedSource["behavior"]);
@@ -1003,11 +1081,13 @@ const $$createType1 = $Create.Array($$createType0);
 const $$createType2 = NetworkCheckLatency.createFrom;
 const $$createType3 = $Create.Array($$createType2);
 const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = PreferencesBehavior.createFrom;
-const $$createType6 = PreferencesGeneral.createFrom;
-const $$createType7 = PreferencesEditor.createFrom;
-const $$createType8 = PreferencesCli.createFrom;
-const $$createType9 = PreferencesDecoder.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = SSHCredential.createFrom;
-const $$createType12 = $Create.Map($Create.Any, $$createType11);
+const $$createType5 = PeerLocation.createFrom;
+const $$createType6 = $Create.Nullable($$createType5);
+const $$createType7 = PreferencesBehavior.createFrom;
+const $$createType8 = PreferencesGeneral.createFrom;
+const $$createType9 = PreferencesEditor.createFrom;
+const $$createType10 = PreferencesCli.createFrom;
+const $$createType11 = PreferencesDecoder.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = SSHCredential.createFrom;
+const $$createType14 = $Create.Map($Create.Any, $$createType13);

@@ -9,6 +9,7 @@ export {
     NetworkCheck,
     NetworkCheckLatency,
     Peer,
+    PeerLocation,
     Preferences,
     PreferencesBehavior,
     PreferencesCli,

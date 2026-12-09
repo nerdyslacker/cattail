@@ -268,9 +268,44 @@ const handleTabClose = (tabName) => {
                 <n-descriptions-item label="Sent">
                   <div class="detail-value">{{ formatBytes(selected_peer.tx_bytes) }}</div>
                 </n-descriptions-item>
+                <n-descriptions-item v-if="selected_peer.location" label="Location" :span="detailsColumns">
+                  <div class="detail-value">
+                    {{ [selected_peer.location.city, selected_peer.location.country].filter(Boolean).join(', ') }}
+                    <n-tag v-if="selected_peer.location.city_code" size="small">
+                      {{ selected_peer.location.city_code }}
+                    </n-tag>
+                    <n-tag v-if="selected_peer.location.country_code" size="small">
+                      {{ selected_peer.location.country_code }}
+                    </n-tag>
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item v-if="selected_peer.tags?.length" label="Tags" :span="detailsColumns">
+                  <n-flex class="detail-list" :size="6" justify="end">
+                    <n-tag v-for="tag in selected_peer.tags" :key="tag" size="small">
+                      {{ tag }}
+                    </n-tag>
+                  </n-flex>
+                </n-descriptions-item>
+                <n-descriptions-item v-if="selected_peer.public_key" label="Public key" :span="detailsColumns">
+                  <div class="detail-value">
+                    <n-ellipsis class="detail-text">{{ selected_peer.public_key }}</n-ellipsis>
+                    <n-button text aria-label="Copy public key"
+                      @click="tailScaleStore.copyClipboard(selected_peer.public_key)">
+                      <n-icon :component="CopyRegular" size="14" />
+                    </n-button>
+                  </div>
+                </n-descriptions-item>
+                <n-descriptions-item v-if="selected_peer.routes?.length" label="Primary routes" :span="detailsColumns">
+                  <n-flex class="detail-list" :size="6" justify="end">
+                    <n-button v-for="route in selected_peer.routes" :key="route" size="tiny"
+                      :aria-label="`Copy primary route ${route}`" @click="tailScaleStore.copyClipboard(route)">
+                      {{ route }}
+                    </n-button>
+                  </n-flex>
+                </n-descriptions-item>
                 <n-descriptions-item label="DNS name" :span="detailsColumns">
                   <div class="detail-value">
-                    <n-ellipsis>{{ selected_peer.dns_name }}</n-ellipsis>
+                    <n-ellipsis class="detail-text">{{ selected_peer.dns_name }}</n-ellipsis>
                     <n-button text aria-label="Copy DNS name" @click="tailScaleStore.copyClipboard(selected_peer.dns_name)">
                       <n-icon :component="CopyRegular" size="14" />
                     </n-button>
@@ -278,20 +313,21 @@ const handleTabClose = (tabName) => {
                 </n-descriptions-item>
                 <n-descriptions-item label="Tailscale ID" :span="detailsColumns">
                   <div class="detail-value">
-                    <n-ellipsis>{{ selected_peer.id }}</n-ellipsis>
+                    <n-ellipsis class="detail-text">{{ selected_peer.id }}</n-ellipsis>
                     <n-button text aria-label="Copy Tailscale ID" @click="tailScaleStore.copyClipboard(selected_peer.id)">
                       <n-icon :component="CopyRegular" size="14" />
                     </n-button>
                   </div>
                 </n-descriptions-item>
                 <n-descriptions-item label="Addresses" :span="detailsColumns">
-                  <n-flex class="address-list" :size="6" justify="end">
+                  <n-flex class="detail-list" :size="6" justify="end">
                     <n-button v-for="ip in selected_peer.ips" :key="ip" size="tiny"
                       @click="tailScaleStore.copyClipboard(ip)">
                       {{ ip }}
                     </n-button>
                   </n-flex>
                 </n-descriptions-item>
+                <n-descriptions-item />
               </n-descriptions>
               <n-space vertical v-if="selected_peer.dns_name !== tailScaleStore.self.dns_name">
                 <n-divider></n-divider>
@@ -544,8 +580,16 @@ const handleTabClose = (tabName) => {
 }
 
 .peer-details {
+  :deep(.n-descriptions-table) {
+    table-layout: fixed;
+  }
+
   :deep(.n-descriptions-table-header) {
     width: 7.5rem;
+  }
+
+  :deep(.n-descriptions-table-row:last-child) {
+    display: none;
   }
 }
 
@@ -561,7 +605,12 @@ const handleTabClose = (tabName) => {
   white-space: nowrap;
 }
 
-.address-list {
+.detail-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-list {
   width: 100%;
 }
 
