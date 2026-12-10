@@ -3,36 +3,51 @@ version: '3'
 vars:
   APP_NAME: cattail
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  EXE_EXT: '{{if eq OS "windows"}}.exe{{end}}'
+  BIN_PATH: 'bin/{{.APP_NAME}}{{.EXE_EXT}}'
+  LDFLAGS: '-w -s{{if eq OS "windows"}} -H windowsgui{{end}}'
 
 tasks:
   generate:
+    desc: Generate Wails bindings
     cmds:
       - wails3 generate bindings -clean=true
 
   frontend:
+    desc: Build frontend
     deps: [generate]
     dir: frontend
     cmds:
       - npm run {{if eq .DEV "true"}}build:dev{{else}}build{{end}}
 
   build:
+    desc: Build application for the current platform
     deps:
       - task: frontend
         vars:
           DEV: '{{.DEV}}'
     cmds:
       - mkdir -p bin
-      - go build {{if ne .DEV "true"}}-tags production -trimpath -ldflags="-w -s"{{end}} -buildvcs=false -o bin/cattail .
+      - go build {{if ne .DEV "true"}}-tags production -trimpath -ldflags="{{.LDFLAGS}}"{{end}} -buildvcs=false -o "{{.BIN_PATH}}" .
 
   dev:frontend:
+    desc: Start frontend development server
     dir: frontend
     cmds:
       - npm run dev -- --port {{.VITE_PORT}} --strictPort
 
   dev:
+    desc: Start application in development mode
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
   run:
+    desc: Run compiled application
     cmds:
-      - bin/cattail
+      - './{{.BIN_PATH}}'
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf bin
+      - rm -rf frontend/dist
