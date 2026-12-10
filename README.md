@@ -50,6 +50,9 @@
 - [x] Advanced Tailscale security, firewall, and management settings
 - [x] Notifications when peers join or leave the tailnet
 - [ ] Live traffic speed graphs
+- [ ] Embedded RDP client for online peers running Windows RDP or xrdp
+- [ ] Tailcat connections, TCP tunnels, and file transfer
+- [ ] Consent-based Tailcat screen viewing and remote control
 - [ ] Full UI internationalization
 
 # Installation
